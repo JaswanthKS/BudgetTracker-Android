@@ -132,6 +132,49 @@ fun EditExpenseDialog(
     )
 }
 
+/**
+ * Small dialog for entering an amount (and optionally a name and date): used for adding income
+ * and for adding to a savings goal. [allowNegative] lets "-50" take money back out.
+ */
+@Composable
+fun AmountDialog(
+    title: String,
+    confirmLabel: String,
+    onDismiss: () -> Unit,
+    onConfirm: (name: String, amount: Double, date: LocalDate) -> Unit,
+    nameLabel: String? = null,
+    initialName: String = "",
+    showDate: Boolean = false,
+    allowNegative: Boolean = false,
+    hint: String? = null,
+) {
+    val context = LocalContext.current
+    var name by remember { mutableStateOf(initialName) }
+    var amount by remember { mutableStateOf("") }
+    var date by remember { mutableStateOf(LocalDate.now()) }
+    val amt = amount.toDoubleOrNull()
+    val valid = amt != null && amt != 0.0 && (allowNegative || amt > 0) && (nameLabel == null || name.isNotBlank())
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (nameLabel != null) OutlinedTextField(name, { name = it }, label = { Text(nameLabel) }, singleLine = true)
+                OutlinedTextField(
+                    amount, { amount = it }, label = { Text("Amount ($)") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                )
+                if (showDate) OutlinedButton(onClick = { pickDate(context, date) { date = it } }) { Text(dateChipLabel(date, LocalDate.now())) }
+                if (hint != null) Text(hint, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = valid, onClick = { onConfirm(name.trim(), round2(amt ?: 0.0), date) }) { Text(confirmLabel) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
 data class Bar(val key: LocalDate, val label: String, val value: Double)
 
 /** Simple column chart; tap a column to select that period. */

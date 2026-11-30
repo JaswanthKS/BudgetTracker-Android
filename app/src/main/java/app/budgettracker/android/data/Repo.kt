@@ -103,6 +103,10 @@ class Repo(uid: String) {
         settingsDoc.set(mapOf("limits" to mapOf(category to v)), SetOptions.merge())
     }
 
+    fun setGoals(list: List<Goal>) {
+        settingsDoc.set(mapOf("goals" to list.map { it.toMap() }), SetOptions.merge())
+    }
+
     fun learn(name: String, category: String) {
         settingsDoc.set(mapOf("learn" to mapOf(name to category)), SetOptions.merge())
     }

@@ -13,11 +13,16 @@ data class Expense(
     val amount: Double,
     val category: String,
     val createdAt: Long = System.currentTimeMillis(),
+    /** true for money coming in (pay, refunds); kept out of all spending totals */
+    val income: Boolean = false,
 ) {
     val month: String get() = date.take(7)
 
-    fun toMap(): Map<String, Any> =
-        mapOf("id" to id, "d" to date, "n" to name, "a" to amount, "c" to category, "t" to createdAt)
+    fun toMap(): Map<String, Any> {
+        val m = mutableMapOf<String, Any>("id" to id, "d" to date, "n" to name, "a" to amount, "c" to category, "t" to createdAt)
+        if (income) m["k"] = "in"
+        return m
+    }
 
     companion object {
         private val DATE = Regex("""^\d{4}-\d\d-\d\d$""")
@@ -35,6 +40,7 @@ data class Expense(
                 amount = a,
                 category = c,
                 createdAt = (m["t"] as? Number)?.toLong() ?: 0L,
+                income = m["k"] == "in",
             )
         }
     }
@@ -46,6 +52,21 @@ data class Preset(val name: String, val amount: Double)
 /** New users start with no buttons; they add their own in Settings. */
 val DEFAULT_PRESETS: List<Preset> = emptyList()
 
+/** Money put aside toward a target, e.g. an emergency fund. */
+data class Goal(val id: String, val name: String, val target: Double, val saved: Double) {
+    fun toMap(): Map<String, Any> = mapOf("id" to id, "n" to name, "target" to target, "saved" to saved)
+
+    companion object {
+        fun fromMap(m: Map<*, *>): Goal? {
+            val id = (m["id"] as? String)?.takeIf { it.isNotBlank() } ?: return null
+            val n = (m["n"] as? String)?.trim()?.take(40)?.takeIf { it.isNotEmpty() } ?: return null
+            val target = (m["target"] as? Number)?.toDouble()?.takeIf { it > 0 && !it.isInfinite() } ?: return null
+            val saved = (m["saved"] as? Number)?.toDouble()?.takeIf { !it.isNaN() && !it.isInfinite() }?.coerceAtLeast(0.0) ?: 0.0
+            return Goal(id, n, target, saved)
+        }
+    }
+}
+
 data class Settings(
     val budget: Double = 0.0,
     val presets: List<Preset> = DEFAULT_PRESETS,
@@ -54,6 +75,7 @@ data class Settings(
     val recurring: List<Recurring> = emptyList(),
     /** category -> monthly limit in dollars */
     val limits: Map<String, Double> = emptyMap(),
+    val goals: List<Goal> = emptyList(),
 ) {
     fun toMap(): Map<String, Any> = mapOf(
         "budget" to budget,
@@ -61,6 +83,7 @@ data class Settings(
         "learn" to learn,
         "recurring" to recurring.map { it.toMap() },
         "limits" to limits,
+        "goals" to goals.map { it.toMap() },
     )
 
     companion object {
@@ -85,7 +108,9 @@ data class Settings(
                 val amt = (v as? Number)?.toDouble()?.takeIf { it > 0 && !it.isInfinite() } ?: return@mapNotNull null
                 cat to amt
             }?.toMap() ?: emptyMap()
-            return Settings(budget, presets, learn, recurring, limits)
+            val goals = (m["goals"] as? List<*>)?.mapNotNull { (it as? Map<*, *>)?.let(Goal::fromMap) }
+                ?.distinctBy { it.id } ?: emptyList()
+            return Settings(budget, presets, learn, recurring, limits, goals)
         }
     }
 }

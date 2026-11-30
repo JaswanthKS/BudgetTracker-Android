@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -41,7 +42,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.budgettracker.android.BudgetViewModel
+import app.budgettracker.android.data.Goal
 import app.budgettracker.android.data.Period
+import app.budgettracker.android.data.inRange
+import app.budgettracker.android.data.sumRange
 import app.budgettracker.android.data.budgetStatus
 import app.budgettracker.android.data.limitStatuses
 import app.budgettracker.android.data.headlineFigures
@@ -49,6 +53,9 @@ import app.budgettracker.android.data.money
 import app.budgettracker.android.data.moneyShort
 import app.budgettracker.android.data.parseEntry
 import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
+import kotlin.math.roundToInt
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
@@ -58,6 +65,9 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify) {
     val items by vm.items.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val syncError by vm.syncError.collectAsStateWithLifecycle()
+    val income by vm.income.collectAsStateWithLifecycle()
+    var showIncomeDialog by remember { mutableStateOf(false) }
+    var goalToFund by remember { mutableStateOf<Goal?>(null) }
     val context = LocalContext.current
     val today = rememberToday()
     var text by rememberSaveable { mutableStateOf("") }
@@ -172,6 +182,71 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
 
+        // ---------- money in vs out this month ----------
+        Gap(20)
+        val monthStart = today.withDayOfMonth(1)
+        val monthIncome = income.inRange(monthStart, today.plusDays(1)).sortedByDescending { it.date }
+        val inTotal = monthIncome.sumOf { it.amount }
+        val outTotal = items.sumRange(monthStart, today.plusDays(1))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SectionTitle(today.month.getDisplayName(TextStyle.FULL, Locale.US) + " money", Modifier.weight(1f))
+            TextButton(onClick = { showIncomeDialog = true }) { Text("+ Add income") }
+        }
+        if (inTotal <= 0) {
+            Text("Add your pay to see how much you keep each month.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            val saved = inTotal - outTotal
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                listOf(Triple("In", inTotal, false), Triple("Spent", outTotal, false),
+                    if (saved >= 0) Triple("Kept", saved, false) else Triple("Short", -saved, true)).forEach { (label, v, bad) ->
+                    Column(Modifier.weight(1f)) {
+                        Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(moneyShort(v), fontSize = 22.sp, fontWeight = FontWeight.Medium,
+                            color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+            Text(
+                if (saved >= 0) "You've kept ${(saved / inTotal * 100).roundToInt()}% of this month's income"
+                else "Spending is ahead of income this month",
+                fontSize = 13.sp,
+                color = if (saved >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            )
+            monthIncome.forEach { e ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${e.name} · ${Period.DAY.longLabel(LocalDate.parse(e.date))}", Modifier.weight(1f), fontSize = 14.sp)
+                    Text("+" + money(e.amount), fontSize = 14.sp, color = MaterialTheme.colorScheme.primary)
+                    TextButton(onClick = {
+                        vm.removeIncome(e)
+                        notify("Removed ${e.name}") { vm.restoreIncome(e) }
+                    }) { Text("✕") }
+                }
+            }
+        }
+
+        // ---------- savings goals ----------
+        if (settings.goals.isNotEmpty()) {
+            Gap(20)
+            SectionTitle("Savings goals")
+            settings.goals.forEach { g ->
+                val frac = (g.saved / g.target).coerceIn(0.0, 1.0)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(g.name, Modifier.weight(1f), fontSize = 15.sp)
+                    TextButton(onClick = { goalToFund = g }) { Text("+ Add") }
+                }
+                LinearProgressIndicator(
+                    progress = { frac.toFloat() },
+                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)),
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant, drawStopIndicator = {}, gapSize = 0.dp,
+                )
+                Text(
+                    "${money(g.saved)} of ${money(g.target)} · ${(frac * 100).roundToInt()}%" + if (g.saved >= g.target) " · reached!" else "",
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Gap(6)
+            }
+        }
+
         // ---------- budget ----------
         Gap(16)
         val b = budgetStatus(items, settings.budget, today)
@@ -272,5 +347,29 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify) {
             }
         }
         Gap(24)
+    }
+
+    if (showIncomeDialog) AmountDialog(
+        title = "Add income", confirmLabel = "Add",
+        nameLabel = "What is it?", initialName = "Salary", showDate = true,
+        onDismiss = { showIncomeDialog = false },
+        onConfirm = { name, amount, d ->
+            val e = vm.addIncome(name, amount, d)
+            showIncomeDialog = false
+            notify("Added income · ${money(amount)}") { vm.removeIncome(e) }
+        },
+    )
+    goalToFund?.let { g ->
+        AmountDialog(
+            title = "Add to ${g.name}", confirmLabel = "Save",
+            hint = "Saved so far: ${money(g.saved)}. Use a minus (e.g. -50) to take money out.",
+            allowNegative = true,
+            onDismiss = { goalToFund = null },
+            onConfirm = { _, amount, _ ->
+                vm.addToGoal(g.id, amount)
+                goalToFund = null
+                notify(if (amount > 0) "Added ${money(amount)} to ${g.name}" else "Took ${money(-amount)} from ${g.name}", null)
+            },
+        )
     }
 }

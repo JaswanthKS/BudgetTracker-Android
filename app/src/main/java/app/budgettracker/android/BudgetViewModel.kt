@@ -14,6 +14,7 @@ import app.budgettracker.android.data.BudgetData
 import app.budgettracker.android.data.Categories
 import app.budgettracker.android.data.DEFAULT_PRESETS
 import app.budgettracker.android.data.Expense
+import app.budgettracker.android.data.Goal
 import app.budgettracker.android.data.Parsed
 import app.budgettracker.android.data.Preset
 import app.budgettracker.android.data.Recurring
@@ -39,6 +40,10 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _items = MutableStateFlow<List<Expense>>(emptyList())
     val items: StateFlow<List<Expense>> = _items.asStateFlow()
+
+    /** Money in (pay, refunds). Kept separate so every spending total stays spending-only. */
+    private val _income = MutableStateFlow<List<Expense>>(emptyList())
+    val income: StateFlow<List<Expense>> = _income.asStateFlow()
 
     private val _settings = MutableStateFlow(Settings())
     val settings: StateFlow<Settings> = _settings.asStateFlow()
@@ -69,14 +74,18 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         if (u?.uid == uid) return
         listeners.forEach { it.remove() }
         listeners.clear()
-        _items.value = emptyList(); _settings.value = Settings(); _syncError.value = null
+        _items.value = emptyList(); _income.value = emptyList(); _settings.value = Settings(); _syncError.value = null
         itemsIn = false; settingsIn = false; markLoaded()
         uid = u?.uid
         if (u == null) { repo = null; return }
         val r = Repo(u.uid)
         repo = r
         listeners += r.listenItems(
-            onChange = { _items.value = it; _syncError.value = null; itemsIn = true; markLoaded() },
+            onChange = { all ->
+                _items.value = all.filterNot { it.income }
+                _income.value = all.filter { it.income }
+                _syncError.value = null; itemsIn = true; markLoaded()
+            },
             onError = { _syncError.value = it.message; itemsIn = true; markLoaded() },
         )
         listeners += r.listenSettings(
@@ -177,6 +186,44 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         repo?.setBudget(v)
     }
 
+    // ---------- income ----------
+
+    fun addIncome(name: String, amount: Double, date: LocalDate): Expense {
+        val e = Expense(date = date.toString(), name = name.trim().ifEmpty { "Income" }, amount = amount,
+            category = Categories.OTHER, income = true)
+        _income.value = _income.value + e
+        repo?.add(listOf(e))
+        return e
+    }
+
+    fun removeIncome(e: Expense) {
+        _income.value = _income.value.filterNot { it.id == e.id }
+        repo?.remove(listOf(e))
+    }
+
+    fun restoreIncome(e: Expense) {
+        if (_income.value.any { it.id == e.id }) return
+        _income.value = _income.value + e
+        repo?.add(listOf(e))
+    }
+
+    // ---------- savings goals ----------
+
+    fun addGoal(name: String, target: Double) =
+        setGoals(_settings.value.goals + Goal(UUID.randomUUID().toString().take(8), name.trim(), target, 0.0))
+
+    /** Negative amounts take money back out; the balance never goes below zero. */
+    fun addToGoal(id: String, amount: Double) = setGoals(_settings.value.goals.map {
+        if (it.id == id) it.copy(saved = (it.saved + amount).coerceAtLeast(0.0)) else it
+    })
+
+    fun removeGoal(id: String) = setGoals(_settings.value.goals.filterNot { it.id == id })
+
+    private fun setGoals(list: List<Goal>) {
+        _settings.value = _settings.value.copy(goals = list)
+        repo?.setGoals(list)
+    }
+
     // ---------- category limits ----------
 
     /** amount <= 0 removes the limit */
@@ -266,13 +313,14 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
 
     fun exportCsv(): String = buildString {
         appendLine("date,item,category,amount")
-        _items.value.sortedBy { it.date }.forEach {
-            appendLine("${it.date},\"${it.name.replace("\"", "\"\"")}\",${it.category},${String.format(Locale.US, "%.2f", it.amount)}")
+        (_items.value + _income.value).sortedBy { it.date }.forEach {
+            val cat = if (it.income) "Income" else it.category
+            appendLine("${it.date},\"${it.name.replace("\"", "\"\"")}\",$cat,${String.format(Locale.US, "%.2f", it.amount)}")
         }
     }
 
     /** Same format as the browser tracker's backup, so files move between the two. */
-    fun exportBackup(): String = encodeBackup(BudgetData(_items.value, _settings.value))
+    fun exportBackup(): String = encodeBackup(BudgetData(_items.value + _income.value, _settings.value))
 
     /** Merges a backup in; entries already here are skipped. Returns entries added, or -1 if the file isn't a backup. */
     fun importBackup(text: String): Int {
@@ -287,9 +335,13 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 repo?.learn(k, c)
             }
         }
-        val have = _items.value.map { it.id }.toSet()
+        val have = (_items.value + _income.value).map { it.id }.toSet()
         val add = d.items.filterNot { it.id in have }
-        if (add.isNotEmpty()) { _items.value = _items.value + add; repo?.add(add) }
+        if (add.isNotEmpty()) {
+            _items.value = _items.value + add.filterNot { it.income }
+            _income.value = _income.value + add.filter { it.income }
+            repo?.add(add)
+        }
         return add.size
     }
 }
