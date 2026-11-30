@@ -6,6 +6,7 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.firestore
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Cloud storage, private per person:
@@ -59,6 +60,18 @@ class Repo(uid: String) {
                     mapOf("items" to FieldValue.arrayUnion(*chunk.map { it.toMap() }.toTypedArray())),
                     SetOptions.merge(),
                 )
+            }
+        }
+    }
+
+    /** Like [add], but waits (up to 5 s) for the write — used by the widget, which may be closed right after. */
+    suspend fun addAndWait(list: List<Expense>) {
+        list.groupBy { it.month }.forEach { (m, l) ->
+            withTimeoutOrNull(5_000) {
+                months.document(m).set(
+                    mapOf("items" to FieldValue.arrayUnion(*l.map { it.toMap() }.toTypedArray())),
+                    SetOptions.merge(),
+                ).await()
             }
         }
     }
