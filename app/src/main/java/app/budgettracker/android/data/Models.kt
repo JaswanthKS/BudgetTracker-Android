@@ -51,11 +51,13 @@ data class Settings(
     val presets: List<Preset> = DEFAULT_PRESETS,
     /** item name (lowercase) -> category the user chose; beats the keyword rules */
     val learn: Map<String, String> = emptyMap(),
+    val recurring: List<Recurring> = emptyList(),
 ) {
     fun toMap(): Map<String, Any> = mapOf(
         "budget" to budget,
         "presets" to presets.map { mapOf("n" to it.name, "a" to it.amount) },
         "learn" to learn,
+        "recurring" to recurring.map { it.toMap() },
     )
 
     companion object {
@@ -73,7 +75,9 @@ data class Settings(
                 val cat = (v as? String)?.takeIf { it in Categories.names } ?: return@mapNotNull null
                 key to cat
             }?.toMap() ?: emptyMap()
-            return Settings(budget, presets, learn)
+            val recurring = (m["recurring"] as? List<*>)?.mapNotNull { (it as? Map<*, *>)?.let(Recurring::fromMap) }
+                ?.distinctBy { it.id } ?: emptyList()
+            return Settings(budget, presets, learn, recurring)
         }
     }
 }

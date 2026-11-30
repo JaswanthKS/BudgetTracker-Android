@@ -16,6 +16,8 @@ import app.budgettracker.android.data.DEFAULT_PRESETS
 import app.budgettracker.android.data.Expense
 import app.budgettracker.android.data.Parsed
 import app.budgettracker.android.data.Preset
+import app.budgettracker.android.data.Recurring
+import app.budgettracker.android.data.dueCharges
 import app.budgettracker.android.data.Repo
 import app.budgettracker.android.data.Settings
 import app.budgettracker.android.data.decodeBackup
@@ -25,6 +27,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.YearMonth
+import java.util.UUID
 import java.util.Locale
 
 class BudgetViewModel(app: Application) : AndroidViewModel(app) {
@@ -170,6 +174,55 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val v = maxOf(0.0, b)
         _settings.value = _settings.value.copy(budget = v)
         repo?.setBudget(v)
+    }
+
+    // ---------- recurring bills ----------
+
+    /**
+     * Adds any bill charges that have come due. Safe to call often: each charge has a fixed id,
+     * and lastAdded moves forward so a charge you delete isn't added again.
+     */
+    fun applyRecurring(today: LocalDate = LocalDate.now()) {
+        val s = _settings.value
+        if (!_loaded.value || s.recurring.isEmpty()) return
+        val have = _items.value.map { it.id }.toMutableSet()
+        var changed = false
+        val updated = s.recurring.map { r ->
+            val (charges, last) = dueCharges(r, today, s.learn)
+            if (last == r.lastAdded) return@map r
+            changed = true
+            val fresh = charges.filterNot { it.id in have }
+            if (fresh.isNotEmpty()) {
+                have += fresh.map { it.id }
+                _items.value = _items.value + fresh
+                repo?.add(fresh)
+            }
+            r.copy(lastAdded = last)
+        }
+        if (changed) setRecurring(updated)
+    }
+
+    /** Returns true if this month's charge was added right away (its day has already come). */
+    fun addRecurring(name: String, amount: Double, day: Int): Boolean {
+        val r = Recurring(
+            id = UUID.randomUUID().toString().take(8),
+            name = name.trim(),
+            amount = amount,
+            day = day.coerceIn(1, 31),
+            lastAdded = YearMonth.now().minusMonths(1).toString(),
+        )
+        setRecurring(_settings.value.recurring + r)
+        val before = _items.value.size
+        applyRecurring()
+        return _items.value.size > before
+    }
+
+    /** Stops future charges. Charges already added stay in your entries. */
+    fun removeRecurring(id: String) = setRecurring(_settings.value.recurring.filterNot { it.id == id })
+
+    private fun setRecurring(list: List<Recurring>) {
+        _settings.value = _settings.value.copy(recurring = list)
+        repo?.setRecurring(list)
     }
 
     fun setPresets(list: List<Preset>) {

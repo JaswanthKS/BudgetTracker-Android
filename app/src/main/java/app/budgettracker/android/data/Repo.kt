@@ -93,6 +93,10 @@ class Repo(uid: String) {
         settingsDoc.set(mapOf("presets" to list.map { mapOf("n" to it.name, "a" to it.amount) }), SetOptions.merge())
     }
 
+    fun setRecurring(list: List<Recurring>) {
+        settingsDoc.set(mapOf("recurring" to list.map { it.toMap() }), SetOptions.merge())
+    }
+
     fun learn(name: String, category: String) {
         settingsDoc.set(mapOf("learn" to mapOf(name to category)), SetOptions.merge())
     }

@@ -41,12 +41,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.budgettracker.android.BudgetViewModel
+import app.budgettracker.android.data.Period
 import app.budgettracker.android.data.budgetStatus
 import app.budgettracker.android.data.headlineFigures
 import app.budgettracker.android.data.money
 import app.budgettracker.android.data.moneyShort
 import app.budgettracker.android.data.parseEntry
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -199,6 +201,34 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify) {
             Text("At this pace the month ends near ${moneyShort(b.projected)}", fontSize = 13.sp,
                 color = if (b.projected > b.budget) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        // ---------- upcoming bills ----------
+        if (settings.recurring.isNotEmpty()) {
+            Gap(24)
+            SectionTitle("Upcoming bills")
+            Gap(4)
+            val upcoming = settings.recurring.map { it to it.nextDue() }.sortedBy { it.second }
+            upcoming.forEach { (r, due) ->
+                val days = ChronoUnit.DAYS.between(today, due)
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(r.name)
+                        Text(
+                            when {
+                                days <= 0L -> "due today"
+                                days == 1L -> "due tomorrow"
+                                else -> "due ${Period.DAY.longLabel(due)} · in $days days"
+                            },
+                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(money(r.amount))
+                }
+            }
+            val monthEnd = today.withDayOfMonth(today.lengthOfMonth())
+            val stillToCome = upcoming.filter { !it.second.isAfter(monthEnd) }.sumOf { it.first.amount }
+            if (stillToCome > 0) Text("Still to come this month: ${money(stillToCome)}", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
+
         Gap(24)
         Text("Today", fontWeight = FontWeight.SemiBold)
         val todays = items.filter { it.date == today.toString() }.sortedByDescending { it.createdAt }
