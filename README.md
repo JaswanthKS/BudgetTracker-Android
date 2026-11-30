@@ -2,9 +2,9 @@
 
 A personal budget app for you, your family and friends. Each person signs in with their own Google account and gets a private tracker. Every phone signed in to the same account shows the same data, kept in sync.
 
-- Type spending the way you'd say it: `path 3.25, washing 5, nj transit 5, patel groceries 50`
+- Type spending the way you'd say it: `coffee 4.50, groceries 32, bus 2.90`
 - Items are sorted into categories automatically (movie → Entertainment, uber eats → Food & drinks). Change one once and it's remembered.
-- One-tap buttons with fixed prices (PATH $3.25, NYC Subway $3.00). Typing just `path` uses the button price.
+- One-tap buttons with fixed prices that each person sets up (e.g. Bus fare $2.90). Typing just the button name uses its price.
 - Totals for today, this week, month and year, each compared with the same point last period
 - Monthly budget: what's left, a safe amount to spend per day, and where the month is heading
 - Insights for Day/Week/Month/Year: chart, categories, top items, average per day, no-spend days
