@@ -40,15 +40,11 @@ data class Expense(
     }
 }
 
-/** A one-tap button with a fixed price, e.g. PATH $3.25. */
+/** A one-tap button with a fixed price, e.g. Bus fare $2.90. Each person adds their own. */
 data class Preset(val name: String, val amount: Double)
 
-val DEFAULT_PRESETS = listOf(
-    Preset("PATH", 3.25),
-    Preset("NYC Subway", 3.00),
-    Preset("NJ Transit", 5.00),
-    Preset("Washing", 5.00),
-)
+/** New users start with no buttons; they add their own in Settings. */
+val DEFAULT_PRESETS: List<Preset> = emptyList()
 
 data class Settings(
     val budget: Double = 0.0,

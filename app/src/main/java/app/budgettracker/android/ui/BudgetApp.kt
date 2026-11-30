@@ -122,7 +122,7 @@ private fun SignInScreen() {
         Text("Budget Tracker", fontSize = 34.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(12.dp))
         Text(
-            "Type what you spent, like “path 3.25, snacks 5”. See it by day, week, month and year.",
+            "Type what you spent, like “coffee 4.50, groceries 32”. See it by day, week, month and year.",
             textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(32.dp))

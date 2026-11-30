@@ -46,7 +46,7 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
             query, { query = it }, Modifier.fillMaxWidth().padding(16.dp),
-            placeholder = { Text("Search entries (e.g. path, groceries)") }, singleLine = true,
+            placeholder = { Text("Search entries (e.g. coffee, groceries)") }, singleLine = true,
         )
         if (q.isNotEmpty()) Text("${shown.size} matches · ${money(shown.sumOf { it.amount })}",
             Modifier.padding(horizontal = 16.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

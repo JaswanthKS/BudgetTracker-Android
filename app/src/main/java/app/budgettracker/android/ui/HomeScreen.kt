@@ -66,7 +66,7 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify) {
 
     fun submit() {
         when {
-            good.isEmpty() -> notify("Type something like “path 3.25”", null)
+            good.isEmpty() -> notify("Type something like “coffee 4.50”", null)
             good.size < parsed.size -> notify("Some items need an amount", null)
             else -> {
                 val made = vm.add(parsed, date)
@@ -88,7 +88,7 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify) {
                 Gap(8)
                 TextField(
                     value = text, onValueChange = { text = it },
-                    placeholder = { Text("path 3.25, washing 5, snacks 5") },
+                    placeholder = { Text("coffee 4.50, groceries 32") },
                     modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
@@ -133,7 +133,7 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify) {
                         }
                     }
                 }
-                Text("Change these in Settings. Typing just “path” uses its price.", fontSize = 12.sp,
+                Text(if (settings.presets.isEmpty()) "Add buttons for things you buy often (like a bus fare) in Settings." else "Change these in Settings. Typing just a button’s name uses its price.", fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }
