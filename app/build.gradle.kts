@@ -19,8 +19,17 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8: strips unused code and resources, so the Play download is much smaller and starts faster
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        // Same shrunk build as release, but signed with the debug key so it installs from Android Studio
+        // for testing (Google sign-in works because the debug key's SHA-1 is registered in Firebase).
+        create("releaseTest") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
         }
     }
     compileOptions {
@@ -44,6 +53,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.0")
+    // installs the startup profiles that Compose and other libraries ship, so first launch isn't janky
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 
     // Home-screen widget
     implementation("androidx.glance:glance-appwidget:1.1.1")

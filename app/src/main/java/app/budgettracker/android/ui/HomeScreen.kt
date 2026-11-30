@@ -75,7 +75,7 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify) {
     var pickedDate by rememberSaveable { mutableStateOf<String?>(null) }
     val date = pickedDate?.let { LocalDate.parse(it) } ?: today
     val parsed = remember(text, settings) { parseEntry(text, settings.presets, settings.learn) }
-    val good = parsed.filter { it.ok }
+    val good = remember(parsed) { parsed.filter { it.ok } }
 
     fun submit() {
         when {
@@ -158,7 +158,7 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify) {
         }
 
         // ---------- headline numbers ----------
-        val figs = headlineFigures(items, today)
+        val figs = remember(items, today) { headlineFigures(items, today) }
         figs.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth()) {
                 pair.forEach { f ->
@@ -185,9 +185,9 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify) {
         // ---------- money in vs out this month ----------
         Gap(20)
         val monthStart = today.withDayOfMonth(1)
-        val monthIncome = income.inRange(monthStart, today.plusDays(1)).sortedByDescending { it.date }
+        val monthIncome = remember(income, today) { income.inRange(monthStart, today.plusDays(1)).sortedByDescending { it.date } }
         val inTotal = monthIncome.sumOf { it.amount }
-        val outTotal = items.sumRange(monthStart, today.plusDays(1))
+        val outTotal = remember(items, today) { items.sumRange(monthStart, today.plusDays(1)) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionTitle(today.month.getDisplayName(TextStyle.FULL, Locale.US) + " money", Modifier.weight(1f))
             TextButton(onClick = { showIncomeDialog = true }) { Text("+ Add income") }
@@ -249,7 +249,7 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify) {
 
         // ---------- budget ----------
         Gap(16)
-        val b = budgetStatus(items, settings.budget, today)
+        val b = remember(items, settings.budget, today) { budgetStatus(items, settings.budget, today) }
         if (b == null) {
             Text("Set a monthly budget in Settings to see what you can safely spend each day.",
                 fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -278,7 +278,7 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify) {
                 color = if (b.projected > b.budget) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         // ---------- category limits ----------
-        val limits = limitStatuses(items, settings.limits, today)
+        val limits = remember(items, settings.limits, today) { limitStatuses(items, settings.limits, today) }
         if (limits.isNotEmpty()) {
             Gap(24)
             SectionTitle("Category limits")
@@ -312,7 +312,7 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify) {
             Gap(24)
             SectionTitle("Upcoming bills")
             Gap(4)
-            val upcoming = settings.recurring.map { it to it.nextDue() }.sortedBy { it.second }
+            val upcoming = remember(settings.recurring, today) { settings.recurring.map { it to it.nextDue() }.sortedBy { it.second } }
             upcoming.forEach { (r, due) ->
                 val days = ChronoUnit.DAYS.between(today, due)
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -337,7 +337,7 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify) {
 
         Gap(24)
         Text("Today", fontWeight = FontWeight.SemiBold)
-        val todays = items.filter { it.date == today.toString() }.sortedByDescending { it.createdAt }
+        val todays = remember(items, today) { items.filter { it.date == today.toString() }.sortedByDescending { it.createdAt } }
         if (todays.isEmpty()) Text("No spending today.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         todays.forEach { e ->
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
