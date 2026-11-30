@@ -1,9 +1,13 @@
 package app.budgettracker.android
 
+import app.budgettracker.android.ui.LockScreen
+import app.budgettracker.android.ui.AppLock
+import app.budgettracker.android.data.Reminder
+import android.os.SystemClock
 import app.budgettracker.android.data.CurrencyPref
 import android.graphics.Color
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -13,11 +17,25 @@ import app.budgettracker.android.ui.BudgetApp
 import app.budgettracker.android.ui.BudgetTheme
 import app.budgettracker.android.ui.isDarkAppearance
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
+    private var stoppedAt = 0L
+
+    override fun onStop() { super.onStop(); stoppedAt = SystemClock.elapsedRealtime() }
+
+    override fun onStart() {
+        super.onStart()
+        // lock again after a short time in the background (a quick app switch doesn't count)
+        if (AppLock.enabled && stoppedAt != 0L && SystemClock.elapsedRealtime() - stoppedAt > 30_000) AppLock.locked = true
+        if (AppLock.locked) AppLock.prompt(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Appearance.load(this)
         CurrencyPref.load(this)
+        AppLock.load(this)
+        Reminder.load(this)
+        Reminder.schedule(this)
         enableEdgeToEdge()
         setContent {
             val dark = isDarkAppearance()
@@ -28,7 +46,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 onDispose {}
             }
-            BudgetTheme { BudgetApp() }
+            BudgetTheme { if (AppLock.locked) LockScreen() else BudgetApp() }
         }
     }
 }

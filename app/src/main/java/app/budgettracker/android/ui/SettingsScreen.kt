@@ -1,5 +1,6 @@
 package app.budgettracker.android.ui
 
+import app.budgettracker.android.data.Reminder
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import app.budgettracker.android.data.Cur
@@ -181,6 +182,51 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
             }
         }
         Text("Changes how amounts are shown on this account. Existing entries are not converted.",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+        Gap(24); HorizontalDivider(); Gap(16)
+
+        // ---------- daily reminder ----------
+        SectionTitle("Daily reminder")
+        val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+            if (ok) Reminder.set(context, enabled = true)
+            else notify("Notifications are turned off for Budget Tracker in your phone's settings", null)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Remind me to log my spending", Modifier.weight(1f))
+            androidx.compose.material3.Switch(checked = Reminder.enabled, onCheckedChange = { on ->
+                val needsPermission = android.os.Build.VERSION.SDK_INT >= 33 &&
+                    androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) !=
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
+                if (!on) Reminder.set(context, enabled = false)
+                else if (needsPermission) notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                else Reminder.set(context, enabled = true)
+            })
+        }
+        if (Reminder.enabled) {
+            val at = java.time.LocalTime.of(Reminder.hour, Reminder.minute).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a"))
+            OutlinedButton(onClick = {
+                android.app.TimePickerDialog(context, { _, h, m -> Reminder.set(context, hour = h, minute = m) }, Reminder.hour, Reminder.minute, false).show()
+            }) { Text("Every day at $at") }
+        }
+        Text("Only sent on days when you haven't logged anything yet.",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+        Gap(24); HorizontalDivider(); Gap(16)
+
+        // ---------- app lock ----------
+        SectionTitle("App lock")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Ask for fingerprint or screen lock to open", Modifier.weight(1f))
+            androidx.compose.material3.Switch(checked = AppLock.enabled, onCheckedChange = { on ->
+                val activity = context as? androidx.fragment.app.FragmentActivity
+                if (activity == null || !AppLock.available(context)) {
+                    notify("Set up a fingerprint or screen lock on this phone first", null)
+                } else {
+                    // confirm it's really the owner before turning the lock on or off
+                    AppLock.prompt(activity) { AppLock.set(context, on) }
+                }
+            })
+        }
+        Text("Locks when you open the app, and again after it has been in the background for a short while. This phone only.",
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         Gap(24); HorizontalDivider(); Gap(16)
 
