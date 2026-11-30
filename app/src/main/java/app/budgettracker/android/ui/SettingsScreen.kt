@@ -1,0 +1,186 @@
+package app.budgettracker.android.ui
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import android.app.Activity
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.rememberCoroutineScope
+import app.budgettracker.android.data.Auth
+import kotlinx.coroutines.launch
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.budgettracker.android.BudgetViewModel
+import app.budgettracker.android.data.Preset
+import app.budgettracker.android.data.round2
+import java.time.LocalDate
+
+private class PresetRow(name: String, amount: String) {
+    var name by mutableStateOf(name)
+    var amount by mutableStateOf(amount)
+}
+
+@Composable
+fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val user by vm.user.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    // ---------- backup / restore through the phone's file picker ----------
+    fun writeTo(uri: android.net.Uri, body: String, what: String) {
+        runCatching {
+            val out = context.contentResolver.openOutputStream(uri) ?: error("no stream")
+            out.use { it.write(body.toByteArray()) }
+        }.onSuccess { notify("$what saved", null) }.onFailure { notify("Couldn't save the $what", null) }
+    }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) writeTo(uri, vm.exportBackup(), "Backup")
+    }
+    val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) writeTo(uri, vm.exportCsv(), "CSV file")
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val text = runCatching { context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } }.getOrNull()
+            val n = if (text == null) -1 else vm.importBackup(text)
+            notify(if (n < 0) "That file isn't a budget backup" else "Restored $n entr${if (n == 1) "y" else "ies"}", null)
+        }
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Text("Settings", fontSize = 30.sp)
+        Gap(16)
+
+        // ---------- budget ----------
+        SectionTitle("Monthly budget")
+        var budgetText by remember(settings.budget) { mutableStateOf(if (settings.budget > 0) "%.0f".format(settings.budget) else "") }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                budgetText, { budgetText = it }, Modifier.weight(1f), singleLine = true,
+                prefix = { Text("$") }, placeholder = { Text("e.g. 800") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            )
+            Button(onClick = {
+                val v = budgetText.toDoubleOrNull() ?: 0.0
+                vm.setBudget(v); notify(if (v > 0) "Budget set" else "Budget removed", null)
+            }) { Text("Save") }
+        }
+        Gap(24); HorizontalDivider(); Gap(16)
+
+        // ---------- one-tap buttons ----------
+        SectionTitle("One-tap buttons")
+        Text("Fixed-price items. Tap to add instantly, or type just the name.", fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Gap(8)
+        val rows = remember { mutableStateListOf<PresetRow>() }
+        LaunchedEffect(settings.presets) {
+            rows.clear(); rows.addAll(settings.presets.map { PresetRow(it.name, fmt2(it.amount)) })
+        }
+        rows.forEachIndexed { i, r ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(r.name, { r.name = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text("Name") })
+                OutlinedTextField(
+                    r.amount, { r.amount = it }, Modifier.width(96.dp).padding(start = 6.dp), singleLine = true,
+                    prefix = { Text("$") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                )
+                TextButton(onClick = { rows.removeAt(i) }) { Text("✕") }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { rows.add(PresetRow("", "")) }) { Text("+ Add button") }
+            Button(onClick = {
+                val list = rows.mapNotNull { r ->
+                    val a = r.amount.toDoubleOrNull()
+                    if (r.name.isBlank() || a == null || a <= 0) null else Preset(r.name.trim(), round2(a))
+                }
+                vm.setPresets(list); notify("Buttons saved", null)
+            }) { Text("Save buttons") }
+        }
+        Gap(24); HorizontalDivider(); Gap(16)
+
+        // ---------- learned categories ----------
+        SectionTitle("Categories you've taught it")
+        if (settings.learn.isEmpty()) Text("None yet. Change an item's category anywhere and it's remembered here.",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        settings.learn.entries.sortedBy { it.key }.forEach { (name, cat) ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, Modifier.weight(1f))
+                Text(cat, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = { vm.forget(name) }) { Text("Forget") }
+            }
+        }
+        Gap(24); HorizontalDivider(); Gap(16)
+
+        // ---------- data ----------
+        SectionTitle("Your data")
+        Text("Saved to your account and synced to every phone you sign in on. Works offline too. A backup file is extra insurance.",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Gap(8)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { exportLauncher.launch("budget-backup-${LocalDate.now()}.json") }) { Text("Download backup") }
+            OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) }) { Text("Restore") }
+        }
+        OutlinedButton(onClick = { csvLauncher.launch("budget-${LocalDate.now()}.csv") }) {
+            Text("Save as CSV (opens in Excel / Sheets)")
+        }
+
+        Gap(24); HorizontalDivider(); Gap(16)
+        SectionTitle("Account")
+        Text(user?.email ?: "", fontSize = 14.sp)
+        Gap(8)
+        val activity = context as Activity
+        var confirmDelete by remember { mutableStateOf(false) }
+        var deleting by remember { mutableStateOf(false) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { scope.launch { Auth.signOut(activity) } }) { Text("Sign out") }
+            TextButton(onClick = { confirmDelete = true }, enabled = !deleting) {
+                Text(if (deleting) "Deleting…" else "Delete account", color = MaterialTheme.colorScheme.error)
+            }
+        }
+        if (confirmDelete) AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete your account?") },
+            text = { Text("This permanently deletes all your entries, budget, buttons and learned categories from every phone, and removes your account. Download a backup first if you might want your data. Google will ask you to confirm your account.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false; deleting = true
+                    vm.deleteAccount(activity) {
+                        deleting = false
+                        notify("Account not deleted. Check your connection and try again.", null)
+                    }
+                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        )
+        Gap(32)
+    }
+}

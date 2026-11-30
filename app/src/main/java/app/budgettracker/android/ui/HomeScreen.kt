@@ -1,0 +1,215 @@
+package app.budgettracker.android.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.budgettracker.android.BudgetViewModel
+import app.budgettracker.android.data.budgetStatus
+import app.budgettracker.android.data.headlineFigures
+import app.budgettracker.android.data.money
+import app.budgettracker.android.data.moneyShort
+import app.budgettracker.android.data.parseEntry
+import java.time.LocalDate
+import kotlin.math.abs
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun HomeScreen(vm: BudgetViewModel, notify: Notify) {
+    val items by vm.items.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val syncError by vm.syncError.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val today = rememberToday()
+    var text by rememberSaveable { mutableStateOf("") }
+    // null = "today" (follows the clock); only set when you pick another date, cleared after Add
+    var pickedDate by rememberSaveable { mutableStateOf<String?>(null) }
+    val date = pickedDate?.let { LocalDate.parse(it) } ?: today
+    val parsed = remember(text, settings) { parseEntry(text, settings.presets, settings.learn) }
+    val good = parsed.filter { it.ok }
+
+    fun submit() {
+        when {
+            good.isEmpty() -> notify("Type something like “path 3.25”", null)
+            good.size < parsed.size -> notify("Some items need an amount", null)
+            else -> {
+                val made = vm.add(parsed, date)
+                text = ""; pickedDate = null
+                notify("Added ${made.size} · ${money(made.sumOf { it.amount })}") { vm.remove(made) }
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Text("Budget Tracker", fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
+        syncError?.let { Text("Sync problem: $it", color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+        Gap(12)
+
+        // ---------- quick entry ----------
+        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(14.dp)) {
+                Text("Add spending", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Gap(8)
+                TextField(
+                    value = text, onValueChange = { text = it },
+                    placeholder = { Text("path 3.25, washing 5, snacks 5") },
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                    ),
+                )
+                if (parsed.isNotEmpty()) {
+                    Gap(8)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        parsed.forEach { p ->
+                            Surface(shape = RoundedCornerShape(50), color = if (p.ok) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.error) {
+                                if (p.ok) Row(Modifier.padding(horizontal = 10.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("${p.name} · ", fontSize = 14.sp)
+                                    CategoryPicker(p.category, { c ->
+                                        vm.learn(p.name, c); notify("${p.name} is now always $c", null)
+                                    }, MaterialTheme.colorScheme.primary)
+                                    Text(" · ${money(p.amount)}", fontSize = 14.sp)
+                                } else Text("“${p.raw}” needs an amount", Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    fontSize = 14.sp, color = MaterialTheme.colorScheme.onError)
+                            }
+                        }
+                    }
+                    if (good.size > 1) Text("Total ${money(good.sumOf { it.amount })}", Modifier.padding(top = 6.dp), fontWeight = FontWeight.SemiBold)
+                }
+                Gap(10)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { pickDate(context, date) { pickedDate = if (it == LocalDate.now()) null else it.toString() } }) { Text(dateChipLabel(date, today)) }
+                    Button(onClick = { submit() }, modifier = Modifier.weight(1f)) { Text("Add") }
+                }
+                Gap(12)
+                Text("One tap", fontSize = 13.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Gap(4)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    settings.presets.forEach { p ->
+                        OutlinedButton(onClick = {
+                            val made = vm.addPreset(p, date)
+                            notify("Added ${p.name} · ${money(p.amount)}") { vm.remove(made) }
+                        }, colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                            Text("${p.name} ${money(p.amount)}")
+                        }
+                    }
+                }
+                Text("Change these in Settings. Typing just “path” uses its price.", fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+        }
+
+        Gap(20)
+        if (items.isEmpty()) {
+            Text("Nothing yet. Add your first expense above and your totals will appear here.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        // ---------- headline numbers ----------
+        val figs = headlineFigures(items, today)
+        figs.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth()) {
+                pair.forEach { f ->
+                    Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                        Text(f.label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(moneyShort(f.value), fontSize = 28.sp, fontWeight = FontWeight.Medium)
+                        val d = f.value - f.previous
+                        Text(
+                            when {
+                                f.value == 0.0 && f.previous == 0.0 -> "nothing yet"
+                                abs(d) < 0.005 -> "same as ${f.versus}"
+                                d > 0 -> "▲ ${money(d)} more than ${f.versus}"
+                                else -> "▼ ${money(-d)} less than ${f.versus}"
+                            },
+                            fontSize = 12.sp,
+                            color = if (d > 0.005) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
+
+        // ---------- budget ----------
+        Gap(16)
+        val b = budgetStatus(items, settings.budget, today)
+        if (b == null) {
+            Text("Set a monthly budget in Settings to see what you can safely spend each day.",
+                fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionTitle("Monthly budget", Modifier.weight(1f))
+                Text("${money(b.spent)} of ${money(b.budget)}", fontSize = 14.sp)
+            }
+            Gap(8)
+            LinearProgressIndicator(
+                progress = { (b.spent / b.budget).toFloat().coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(50)),
+                color = if (b.left < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                drawStopIndicator = {},
+                gapSize = 0.dp,
+            )
+            Gap(8)
+            Text(
+                if (b.left >= 0) "${money(b.left)} left · about ${money(b.perDay)}/day for the next ${b.daysLeft} day${if (b.daysLeft > 1) "s" else ""}"
+                else "${money(-b.left)} over budget this month",
+                fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                color = if (b.left < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            )
+            Text("At this pace the month ends near ${moneyShort(b.projected)}", fontSize = 13.sp,
+                color = if (b.projected > b.budget) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Gap(24)
+        Text("Today", fontWeight = FontWeight.SemiBold)
+        val todays = items.filter { it.date == today.toString() }.sortedByDescending { it.createdAt }
+        if (todays.isEmpty()) Text("No spending today.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        todays.forEach { e ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Text(e.name, Modifier.weight(1f))
+                Text(e.category, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 12.dp))
+                Text(money(e.amount))
+            }
+        }
+        Gap(24)
+    }
+}

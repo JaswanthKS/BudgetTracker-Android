@@ -1,0 +1,112 @@
+package app.budgettracker.android.data
+
+import com.google.firebase.Firebase
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.firestore
+import kotlinx.coroutines.tasks.await
+
+/**
+ * Cloud storage, private per person:
+ *   users/{uid}/months/{yyyy-MM}   { items: [ {id,d,n,a,c,t}, ... ] }   one document per month
+ *   users/{uid}/meta/settings      { budget, presets, learn }
+ *
+ * One document per month keeps reads tiny, which keeps a family group well inside Firebase's free tier.
+ * Firestore keeps a copy on the phone, so the app works offline and syncs when it's back online.
+ *
+ * SAFE WRITES: nothing here ever replaces a whole month or the whole settings document.
+ * Expenses are added/removed individually (arrayUnion / arrayRemove) and settings fields are
+ * merged one at a time. So two phones on the same account, or a phone that was offline, can't
+ * wipe out each other's entries; Firestore combines the changes when it syncs.
+ */
+class Repo(uid: String) {
+    private val db = Firebase.firestore
+    private val user = db.collection("users").document(uid)
+    private val months = user.collection("months")
+    private val settingsDoc = user.collection("meta").document("settings")
+
+    /** Exactly what the server holds for each entry, so arrayRemove always matches it. */
+    private val stored = HashMap<String, Map<*, *>>()
+    private fun storedForm(e: Expense): Any = stored[e.id] ?: e.toMap()
+
+    fun listenItems(onChange: (List<Expense>) -> Unit, onError: (Exception) -> Unit): ListenerRegistration =
+        months.addSnapshotListener { snap, err ->
+            if (err != null) { onError(err); return@addSnapshotListener }
+            stored.clear()
+            val list = snap?.documents.orEmpty().flatMap { doc ->
+                (doc.get("items") as? List<*>).orEmpty().mapNotNull { raw ->
+                    val m = raw as? Map<*, *> ?: return@mapNotNull null
+                    Expense.fromMap(m)?.also { e -> if (m["id"] == e.id) stored[e.id] = m }
+                }
+            }.distinctBy { it.id }
+            onChange(list)
+        }
+
+    fun listenSettings(onChange: (Settings) -> Unit, onError: (Exception) -> Unit): ListenerRegistration =
+        settingsDoc.addSnapshotListener { snap, err ->
+            if (err != null) { onError(err); return@addSnapshotListener }
+            onChange(Settings.fromMap(snap?.data))
+        }
+
+    // ---------- expenses ----------
+
+    fun add(list: List<Expense>) {
+        list.forEach { stored[it.id] = it.toMap() }
+        list.groupBy { it.month }.forEach { (m, l) ->
+            l.chunked(200).forEach { chunk ->
+                months.document(m).set(
+                    mapOf("items" to FieldValue.arrayUnion(*chunk.map { it.toMap() }.toTypedArray())),
+                    SetOptions.merge(),
+                )
+            }
+        }
+    }
+
+    fun remove(list: List<Expense>) {
+        list.groupBy { it.month }.forEach { (m, l) ->
+            l.chunked(200).forEach { chunk ->
+                months.document(m).update("items", FieldValue.arrayRemove(*chunk.map { storedForm(it) }.toTypedArray()))
+            }
+        }
+        list.forEach { stored.remove(it.id) }
+    }
+
+    /** Edit entries: each old version is removed and the new one added, together in one batch. */
+    fun replace(pairs: List<Pair<Expense, Expense>>) {
+        pairs.chunked(200).forEach { chunk ->
+            val batch = db.batch()
+            chunk.forEach { (old, _) -> batch.update(months.document(old.month), "items", FieldValue.arrayRemove(storedForm(old))) }
+            chunk.forEach { (_, new) ->
+                batch.set(months.document(new.month), mapOf("items" to FieldValue.arrayUnion(new.toMap())), SetOptions.merge())
+            }
+            batch.commit()
+            chunk.forEach { (_, new) -> stored[new.id] = new.toMap() }
+        }
+    }
+
+    // ---------- settings: each field merged on its own ----------
+
+    fun setBudget(b: Double) { settingsDoc.set(mapOf("budget" to b), SetOptions.merge()) }
+
+    fun setPresets(list: List<Preset>) {
+        settingsDoc.set(mapOf("presets" to list.map { mapOf("n" to it.name, "a" to it.amount) }), SetOptions.merge())
+    }
+
+    fun learn(name: String, category: String) {
+        settingsDoc.set(mapOf("learn" to mapOf(name to category)), SetOptions.merge())
+    }
+
+    fun forget(name: String) {
+        settingsDoc.set(mapOf("learn" to mapOf(name to FieldValue.delete())), SetOptions.merge())
+    }
+
+    companion object {
+        /** Deletes every document this person has. Needs a connection (asks the server, not the cache). */
+        suspend fun deleteAll(uid: String) {
+            val user = Firebase.firestore.collection("users").document(uid)
+            user.collection("months").get().await().documents.forEach { it.reference.delete().await() }
+            user.collection("meta").document("settings").delete().await()
+        }
+    }
+}
