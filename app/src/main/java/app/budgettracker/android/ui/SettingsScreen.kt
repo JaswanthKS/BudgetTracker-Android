@@ -511,12 +511,11 @@ private fun sendFeedback(context: android.content.Context) {
         |Phone: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}
         |Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})
     """.trimMargin()
-    val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
-        data = android.net.Uri.parse("mailto:contact@spacecuriosity.com")
-        putExtra(android.content.Intent.EXTRA_EMAIL, arrayOf("contact@spacecuriosity.com"))
-        putExtra(android.content.Intent.EXTRA_SUBJECT, "Budget Tracker feedback")
-        putExtra(android.content.Intent.EXTRA_TEXT, body)
-    }
+    // Subject and body go inside the mailto link itself: Gmail ignores them when they are sent as separate extras.
+    val uri = android.net.Uri.parse(
+        "mailto:contact@spacecuriosity.com?subject=${android.net.Uri.encode("Budget Tracker feedback")}&body=${android.net.Uri.encode(body)}",
+    )
+    val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO, uri)
     runCatching { context.startActivity(intent) }.onFailure {
         android.widget.Toast.makeText(context, "No email app found. Write to contact@spacecuriosity.com", android.widget.Toast.LENGTH_LONG).show()
     }
