@@ -1,21 +1,5 @@
 package app.budgettracker.android.ui
 
-import android.app.Activity
-import app.budgettracker.android.data.Report
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import app.budgettracker.android.data.Auth
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -110,47 +94,5 @@ private fun MainScaffold(vm: BudgetViewModel) {
                 Tab.SETTINGS -> SettingsScreen(vm, notify)
             }
         }
-    }
-}
-
-@Composable
-private fun SignInScreen() {
-    val activity = LocalContext.current as Activity
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    Column(
-        Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text("Budget Tracker", fontSize = 34.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.height(12.dp))
-        Text(
-            "Type what you spent, like “coffee 4.50, groceries 32”. See it by day, week, month and year.",
-            textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(32.dp))
-        Button(
-            onClick = {
-                busy = true; error = null
-                scope.launch {
-                    Auth.signIn(activity).onFailure { Report.problem("sign in", it); error = "Couldn't sign in. ${it.message ?: ""}".trim() }
-                    busy = false
-                }
-            },
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) {
-            if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-            else Text("Sign in with Google", fontSize = 16.sp)
-        }
-        Spacer(Modifier.height(16.dp))
-        Text(
-            "Your data is saved to your own account and syncs to every phone you sign in on. Nobody else can see it.",
-            textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        error?.let { Spacer(Modifier.height(12.dp)); Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
     }
 }
