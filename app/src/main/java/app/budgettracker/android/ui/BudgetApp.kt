@@ -34,6 +34,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +65,9 @@ private fun MainScaffold(vm: BudgetViewModel) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val loaded by vm.loaded.collectAsStateWithLifecycle()
+    val today = rememberToday()
+    // add any recurring bills that came due (on open, and again when the date rolls over)
+    LaunchedEffect(loaded, today) { if (loaded) vm.applyRecurring(today) }
     val notify: Notify = { msg, undo ->
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
