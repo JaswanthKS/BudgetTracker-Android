@@ -184,6 +184,10 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
         LaunchedEffect(settings.presets) {
             rows.clear(); rows.addAll(settings.presets.map { PresetRow(it.name, fmt2(it.amount)) })
         }
+        fun validRows() = rows.mapNotNull { r ->
+            val a = r.amount.toDoubleOrNull()
+            if (r.name.isBlank() || a == null || a <= 0) null else Preset(r.name.trim(), round2(a))
+        }
         rows.forEachIndexed { i, r ->
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(r.name, { r.name = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text("Name") })
@@ -191,18 +195,26 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
                     r.amount, { r.amount = it }, Modifier.width(96.dp).padding(start = 6.dp), singleLine = true,
                     prefix = { Text("$") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
-                TextButton(onClick = { rows.removeAt(i) }) { Text("✕") }
+                // removing a button saves right away (with Undo), so it can't come back after switching tabs.
+                // Only the button goes; entries already added with it stay.
+                TextButton(onClick = {
+                    val before = settings.presets
+                    val gone = r.name.trim()
+                    rows.removeAt(i)
+                    val after = validRows()
+                    if (after != before) {
+                        vm.setPresets(after)
+                        notify(if (gone.isEmpty()) "Button removed" else "Removed “$gone” button") { vm.setPresets(before) }
+                    }
+                }) { Text("✕") }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val unsaved = validRows() != settings.presets
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = { rows.add(PresetRow("", "")) }) { Text("+ Add button") }
-            Button(onClick = {
-                val list = rows.mapNotNull { r ->
-                    val a = r.amount.toDoubleOrNull()
-                    if (r.name.isBlank() || a == null || a <= 0) null else Preset(r.name.trim(), round2(a))
-                }
-                vm.setPresets(list); notify("Buttons saved", null)
-            }) { Text("Save buttons") }
+            Button(onClick = { vm.setPresets(validRows()); notify("Buttons saved", null) }, enabled = unsaved) {
+                Text(if (unsaved) "Save buttons" else "Saved")
+            }
         }
         Gap(24); HorizontalDivider(); Gap(16)
 
