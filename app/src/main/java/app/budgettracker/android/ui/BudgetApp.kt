@@ -1,6 +1,7 @@
 package app.budgettracker.android.ui
 
 import android.app.Activity
+import app.budgettracker.android.data.Report
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -134,7 +135,7 @@ private fun SignInScreen() {
             onClick = {
                 busy = true; error = null
                 scope.launch {
-                    Auth.signIn(activity).onFailure { error = "Couldn't sign in. ${it.message ?: ""}".trim() }
+                    Auth.signIn(activity).onFailure { Report.problem("sign in", it); error = "Couldn't sign in. ${it.message ?: ""}".trim() }
                     busy = false
                 }
             },

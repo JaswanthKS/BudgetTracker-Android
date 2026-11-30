@@ -3,6 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.gms.google-services")
+    id("com.google.firebase.crashlytics")
 }
 
 android {
@@ -15,9 +16,14 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
+        // crash reports only from builds people actually use, not from Android Studio runs
+        manifestPlaceholders["crashlyticsEnabled"] = true
     }
 
     buildTypes {
+        debug {
+            manifestPlaceholders["crashlyticsEnabled"] = false
+        }
         release {
             // R8: strips unused code and resources, so the Play download is much smaller and starts faster
             isMinifyEnabled = true
@@ -37,7 +43,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 }
 
 dependencies {
@@ -63,6 +69,7 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:33.13.0"))
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
+    implementation("com.google.firebase:firebase-crashlytics")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
 
     // "Sign in with Google" via Android Credential Manager
