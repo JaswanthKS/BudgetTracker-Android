@@ -130,6 +130,41 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
         }
         Gap(24); HorizontalDivider(); Gap(16)
 
+        // ---------- savings goals ----------
+        SectionTitle("Savings goals")
+        Text("Something you're saving toward. Add money to it from the Home screen.",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Gap(8)
+        settings.goals.forEach { g ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(g.name)
+                    Text("${money(g.saved)} of ${money(g.target)}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onClick = { vm.removeGoal(g.id); notify("${g.name} removed", null) }) { Text("Remove") }
+            }
+        }
+        var goalName by remember { mutableStateOf("") }
+        var goalTarget by remember { mutableStateOf("") }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(goalName, { goalName = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text("e.g. Emergency fund") })
+            OutlinedTextField(
+                goalTarget, { goalTarget = it }, Modifier.width(120.dp).padding(start = 6.dp), singleLine = true,
+                prefix = { Text("$") }, placeholder = { Text("3000") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            )
+        }
+        val goalAmt = goalTarget.toDoubleOrNull()
+        Button(
+            onClick = {
+                vm.addGoal(goalName, round2(goalAmt ?: 0.0))
+                notify("${goalName.trim()} goal added", null)
+                goalName = ""; goalTarget = ""
+            },
+            enabled = goalName.isNotBlank() && goalAmt != null && goalAmt > 0,
+        ) { Text("Add goal") }
+        Gap(24); HorizontalDivider(); Gap(16)
+
         // ---------- category limits ----------
         SectionTitle("Category limits")
         Text("A monthly cap for a category. Home shows how much is left, and you're warned at 80% and when you go over.",
