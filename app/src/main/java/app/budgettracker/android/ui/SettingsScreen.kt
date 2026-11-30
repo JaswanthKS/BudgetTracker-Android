@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.budgettracker.android.BudgetViewModel
 import app.budgettracker.android.data.Categories
 import app.budgettracker.android.data.Period
+import app.budgettracker.android.BuildConfig
 import app.budgettracker.android.data.Preset
 import app.budgettracker.android.data.money
 import app.budgettracker.android.data.round2
@@ -358,6 +359,15 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
         }
 
         Gap(24); HorizontalDivider(); Gap(16)
+        SectionTitle("Help")
+        Text("Something not working, or an idea? Send it straight to the developer.",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Gap(8)
+        OutlinedButton(onClick = { sendFeedback(context) }) { Text("Send feedback") }
+        Text("App version ${BuildConfig.VERSION_NAME}", fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+
+        Gap(24); HorizontalDivider(); Gap(16)
         SectionTitle("Account")
         Text(user?.email ?: "", fontSize = 14.sp)
         Gap(8)
@@ -386,5 +396,30 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
         )
         Gap(32)
+    }
+}
+
+/**
+ * Opens the phone's email app with the app version and phone details filled in.
+ * Nothing is sent until the person presses Send, and they can edit or remove any of it.
+ */
+private fun sendFeedback(context: android.content.Context) {
+    val body = """
+        |What happened (or what you'd like):
+        |
+        |
+        |---
+        |App ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})
+        |Phone: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}
+        |Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})
+    """.trimMargin()
+    val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
+        data = android.net.Uri.parse("mailto:contact@spacecuriosity.com")
+        putExtra(android.content.Intent.EXTRA_EMAIL, arrayOf("contact@spacecuriosity.com"))
+        putExtra(android.content.Intent.EXTRA_SUBJECT, "Budget Tracker feedback")
+        putExtra(android.content.Intent.EXTRA_TEXT, body)
+    }
+    runCatching { context.startActivity(intent) }.onFailure {
+        android.widget.Toast.makeText(context, "No email app found. Write to contact@spacecuriosity.com", android.widget.Toast.LENGTH_LONG).show()
     }
 }

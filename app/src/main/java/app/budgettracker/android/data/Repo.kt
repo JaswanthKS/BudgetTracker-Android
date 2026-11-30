@@ -59,7 +59,7 @@ class Repo(uid: String) {
                 months.document(m).set(
                     mapOf("items" to FieldValue.arrayUnion(*chunk.map { it.toMap() }.toTypedArray())),
                     SetOptions.merge(),
-                )
+                ).reportFailure("add entries")
             }
         }
     }
@@ -67,11 +67,15 @@ class Repo(uid: String) {
     /** Like [add], but waits (up to 5 s) for the write — used by the widget, which may be closed right after. */
     suspend fun addAndWait(list: List<Expense>) {
         list.groupBy { it.month }.forEach { (m, l) ->
-            withTimeoutOrNull(5_000) {
-                months.document(m).set(
-                    mapOf("items" to FieldValue.arrayUnion(*l.map { it.toMap() }.toTypedArray())),
-                    SetOptions.merge(),
-                ).await()
+            try {
+                withTimeoutOrNull(5_000) {
+                    months.document(m).set(
+                        mapOf("items" to FieldValue.arrayUnion(*l.map { it.toMap() }.toTypedArray())),
+                        SetOptions.merge(),
+                    ).await()
+                }
+            } catch (e: Exception) {
+                Report.problem("widget add", e); throw e
             }
         }
     }
@@ -80,6 +84,7 @@ class Repo(uid: String) {
         list.groupBy { it.month }.forEach { (m, l) ->
             l.chunked(200).forEach { chunk ->
                 months.document(m).update("items", FieldValue.arrayRemove(*chunk.map { storedForm(it) }.toTypedArray()))
+                    .reportFailure("delete entries")
             }
         }
         list.forEach { stored.remove(it.id) }
@@ -93,39 +98,39 @@ class Repo(uid: String) {
             chunk.forEach { (_, new) ->
                 batch.set(months.document(new.month), mapOf("items" to FieldValue.arrayUnion(new.toMap())), SetOptions.merge())
             }
-            batch.commit()
+            batch.commit().reportFailure("save edit")
             chunk.forEach { (_, new) -> stored[new.id] = new.toMap() }
         }
     }
 
     // ---------- settings: each field merged on its own ----------
 
-    fun setBudget(b: Double) { settingsDoc.set(mapOf("budget" to b), SetOptions.merge()) }
+    fun setBudget(b: Double) { settingsDoc.set(mapOf("budget" to b), SetOptions.merge()).reportFailure("save settings") }
 
     fun setPresets(list: List<Preset>) {
-        settingsDoc.set(mapOf("presets" to list.map { mapOf("n" to it.name, "a" to it.amount) }), SetOptions.merge())
+        settingsDoc.set(mapOf("presets" to list.map { mapOf("n" to it.name, "a" to it.amount) }), SetOptions.merge()).reportFailure("save settings")
     }
 
     fun setRecurring(list: List<Recurring>) {
-        settingsDoc.set(mapOf("recurring" to list.map { it.toMap() }), SetOptions.merge())
+        settingsDoc.set(mapOf("recurring" to list.map { it.toMap() }), SetOptions.merge()).reportFailure("save settings")
     }
 
     /** amount <= 0 removes the limit */
     fun setLimit(category: String, amount: Double) {
         val v: Any = if (amount > 0) amount else FieldValue.delete()
-        settingsDoc.set(mapOf("limits" to mapOf(category to v)), SetOptions.merge())
+        settingsDoc.set(mapOf("limits" to mapOf(category to v)), SetOptions.merge()).reportFailure("save settings")
     }
 
     fun setGoals(list: List<Goal>) {
-        settingsDoc.set(mapOf("goals" to list.map { it.toMap() }), SetOptions.merge())
+        settingsDoc.set(mapOf("goals" to list.map { it.toMap() }), SetOptions.merge()).reportFailure("save settings")
     }
 
     fun learn(name: String, category: String) {
-        settingsDoc.set(mapOf("learn" to mapOf(name to category)), SetOptions.merge())
+        settingsDoc.set(mapOf("learn" to mapOf(name to category)), SetOptions.merge()).reportFailure("save settings")
     }
 
     fun forget(name: String) {
-        settingsDoc.set(mapOf("learn" to mapOf(name to FieldValue.delete())), SetOptions.merge())
+        settingsDoc.set(mapOf("learn" to mapOf(name to FieldValue.delete())), SetOptions.merge()).reportFailure("save settings")
     }
 
     companion object {

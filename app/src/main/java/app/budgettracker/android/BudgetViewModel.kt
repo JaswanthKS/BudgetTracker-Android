@@ -17,6 +17,7 @@ import app.budgettracker.android.data.Expense
 import app.budgettracker.android.data.Goal
 import app.budgettracker.android.data.Parsed
 import app.budgettracker.android.data.Preset
+import app.budgettracker.android.data.Report
 import app.budgettracker.android.data.Recurring
 import app.budgettracker.android.data.dueCharges
 import app.budgettracker.android.data.money
@@ -107,11 +108,11 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 _income.value = all.filter { it.income }
                 _syncError.value = null; itemsIn = true; markLoaded()
             },
-            onError = { _syncError.value = it.message; itemsIn = true; markLoaded() },
+            onError = { Report.problem("sync entries", it); _syncError.value = it.message; itemsIn = true; markLoaded() },
         )
         listeners += r.listenSettings(
             onChange = { _settings.value = it; settingsIn = true; markLoaded() },
-            onError = { settingsIn = true; markLoaded() },
+            onError = { Report.problem("sync settings", it); settingsIn = true; markLoaded() },
         )
     }
 
@@ -131,6 +132,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 listeners.clear()
                 Repo.deleteAll(id)
             }.onFailure {
+                Report.problem("delete account", it)
                 // Didn't finish: re-attach so the app keeps working normally
                 uid = null; attach(Firebase.auth.currentUser)
                 onFailed()
