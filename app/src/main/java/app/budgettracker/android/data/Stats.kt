@@ -80,6 +80,18 @@ fun headlineFigures(items: List<Expense>, today: LocalDate): List<Figure> {
     )
 }
 
+/** One category's spending this month against its limit. */
+data class LimitStatus(val category: String, val spent: Double, val limit: Double) {
+    val fraction: Double get() = spent / limit
+}
+
+fun limitStatuses(items: List<Expense>, limits: Map<String, Double>, today: LocalDate): List<LimitStatus> {
+    if (limits.isEmpty()) return emptyList()
+    val month = items.inRange(today.withDayOfMonth(1), today.plusDays(1))
+    return limits.map { (cat, lim) -> LimitStatus(cat, month.filter { it.category == cat }.sumOf { it.amount }, lim) }
+        .sortedByDescending { it.fraction }
+}
+
 data class BudgetStatus(
     val budget: Double, val spent: Double, val left: Double,
     val perDay: Double, val daysLeft: Int, val projected: Double,

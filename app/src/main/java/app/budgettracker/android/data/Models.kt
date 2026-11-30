@@ -52,12 +52,15 @@ data class Settings(
     /** item name (lowercase) -> category the user chose; beats the keyword rules */
     val learn: Map<String, String> = emptyMap(),
     val recurring: List<Recurring> = emptyList(),
+    /** category -> monthly limit in dollars */
+    val limits: Map<String, Double> = emptyMap(),
 ) {
     fun toMap(): Map<String, Any> = mapOf(
         "budget" to budget,
         "presets" to presets.map { mapOf("n" to it.name, "a" to it.amount) },
         "learn" to learn,
         "recurring" to recurring.map { it.toMap() },
+        "limits" to limits,
     )
 
     companion object {
@@ -77,7 +80,12 @@ data class Settings(
             }?.toMap() ?: emptyMap()
             val recurring = (m["recurring"] as? List<*>)?.mapNotNull { (it as? Map<*, *>)?.let(Recurring::fromMap) }
                 ?.distinctBy { it.id } ?: emptyList()
-            return Settings(budget, presets, learn, recurring)
+            val limits = (m["limits"] as? Map<*, *>)?.mapNotNull { (k, v) ->
+                val cat = (k as? String)?.takeIf { it in Categories.names } ?: return@mapNotNull null
+                val amt = (v as? Number)?.toDouble()?.takeIf { it > 0 && !it.isInfinite() } ?: return@mapNotNull null
+                cat to amt
+            }?.toMap() ?: emptyMap()
+            return Settings(budget, presets, learn, recurring, limits)
         }
     }
 }

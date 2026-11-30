@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.Color
 val Teal = Color(0xFF0B5D63)
 val TealLight = Color(0xFF53B5AE)
 val Warn = Color(0xFFC4361B)
+val Amber = Color(0xFFC08A1E)
 val WarnDark = Color(0xFFFF7A5C)
 
 private val LightColors = lightColorScheme(

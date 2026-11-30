@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.budgettracker.android.BudgetViewModel
 import app.budgettracker.android.data.Period
 import app.budgettracker.android.data.budgetStatus
+import app.budgettracker.android.data.limitStatuses
 import app.budgettracker.android.data.headlineFigures
 import app.budgettracker.android.data.money
 import app.budgettracker.android.data.moneyShort
@@ -73,7 +74,7 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify) {
             else -> {
                 val made = vm.add(parsed, date)
                 text = ""; pickedDate = null
-                notify("Added ${made.size} · ${money(made.sumOf { it.amount })}") { vm.remove(made) }
+                notify("Added ${made.size} · ${money(made.sumOf { it.amount })}" + (vm.limitWarning(made)?.let { " · $it" } ?: "")) { vm.remove(made) }
             }
         }
     }
@@ -129,7 +130,7 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify) {
                     settings.presets.forEach { p ->
                         OutlinedButton(onClick = {
                             val made = vm.addPreset(p, date)
-                            notify("Added ${p.name} · ${money(p.amount)}") { vm.remove(made) }
+                            notify("Added ${p.name} · ${money(p.amount)}" + (vm.limitWarning(made)?.let { " · $it" } ?: "")) { vm.remove(made) }
                         }, colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface)) {
                             Text("${p.name} ${money(p.amount)}")
                         }
@@ -201,6 +202,36 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify) {
             Text("At this pace the month ends near ${moneyShort(b.projected)}", fontSize = 13.sp,
                 color = if (b.projected > b.budget) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        // ---------- category limits ----------
+        val limits = limitStatuses(items, settings.limits, today)
+        if (limits.isNotEmpty()) {
+            Gap(24)
+            SectionTitle("Category limits")
+            Gap(4)
+            limits.forEach { l ->
+                val color = when {
+                    l.fraction > 1.0 -> MaterialTheme.colorScheme.error
+                    l.fraction >= 0.8 -> Amber
+                    else -> MaterialTheme.colorScheme.primary
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Text(l.category, Modifier.weight(1f), fontSize = 14.sp)
+                    Text(
+                        if (l.spent > l.limit) "${money(l.spent - l.limit)} over" else "${money(l.limit - l.spent)} left",
+                        fontSize = 13.sp, color = color, fontWeight = FontWeight.Medium,
+                    )
+                }
+                Gap(4)
+                LinearProgressIndicator(
+                    progress = { l.fraction.toFloat().coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)),
+                    color = color, trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    drawStopIndicator = {}, gapSize = 0.dp,
+                )
+                Text("${money(l.spent)} of ${money(l.limit)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
         // ---------- upcoming bills ----------
         if (settings.recurring.isNotEmpty()) {
             Gap(24)
