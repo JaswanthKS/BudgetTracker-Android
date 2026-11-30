@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -66,6 +67,33 @@ import app.budgettracker.android.data.Preset
 import app.budgettracker.android.data.money
 import app.budgettracker.android.data.round2
 import java.time.LocalDate
+
+/** 1 -> "1st", 22 -> "22nd", 13 -> "13th". */
+private fun ordinal(n: Int): String {
+    val suffix = if (n % 100 in 11..13) "th" else when (n % 10) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" }
+    return "$n$suffix"
+}
+
+/** A dropdown that looks like a text field, so it lines up with the fields beside it. */
+@Composable
+private fun DropdownField(text: String, options: List<String>, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        OutlinedButton(
+            onClick = { open = true },
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+            shape = MaterialTheme.shapes.extraSmall,
+            colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+        ) {
+            Text(text, Modifier.weight(1f), maxLines = 1)
+            Text("▾")
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEachIndexed { i, o -> DropdownMenuItem(text = { Text(o) }, onClick = { open = false; onPick(i) }) }
+        }
+    }
+}
 
 private class PresetRow(name: String, amount: String) {
     var name by mutableStateOf(name)
@@ -292,17 +320,15 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
         }
         var limitCat by remember { mutableStateOf(Categories.names.first()) }
         var limitAmount by remember { mutableStateOf("") }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Category", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                CategoryPicker(limitCat, { limitCat = it }, MaterialTheme.colorScheme.primary)
-            }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            DropdownField(limitCat, Categories.names, { limitCat = Categories.names[it] }, Modifier.weight(1f))
             OutlinedTextField(
-                limitAmount, { limitAmount = it }, Modifier.width(120.dp), singleLine = true,
+                limitAmount, { limitAmount = it }, Modifier.weight(1f), singleLine = true,
                 prefix = { Text(CurrencyPref.current.symbol) }, placeholder = { Text("150") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             )
         }
+        Gap(8)
         val limitAmt = limitAmount.toDoubleOrNull()
         Button(
             onClick = {
@@ -331,28 +357,30 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
         }
         var billName by remember { mutableStateOf("") }
         var billAmount by remember { mutableStateOf("") }
-        var billDay by remember { mutableStateOf("1") }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(billName, { billName = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text("e.g. Rent") })
+        var billDay by remember { mutableStateOf(1) }
+        OutlinedTextField(
+            billName, { billName = it }, Modifier.fillMaxWidth().padding(top = 4.dp), singleLine = true,
+            label = { Text("Bill name") }, placeholder = { Text("e.g. Rent") },
+        )
+        Gap(8)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
-                billAmount, { billAmount = it }, Modifier.width(96.dp).padding(start = 6.dp), singleLine = true,
+                billAmount, { billAmount = it }, Modifier.weight(1f), singleLine = true, label = { Text("Amount") },
                 prefix = { Text(CurrencyPref.current.symbol) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             )
-            OutlinedTextField(
-                billDay, { billDay = it.filter(Char::isDigit).take(2) }, Modifier.width(72.dp).padding(start = 6.dp),
-                singleLine = true, label = { Text("Day") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            )
+            DropdownField("On the ${ordinal(billDay)}", (1..31).map { "The ${ordinal(it)}" }, { billDay = it + 1 }, Modifier.weight(1f))
         }
+        Text("Charged every month on that day. In shorter months it uses the last day.",
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp, bottom = 8.dp))
         val billAmt = billAmount.toDoubleOrNull()
-        val billD = billDay.toIntOrNull()
         Button(
             onClick = {
                 val name = billName.trim()
-                val charged = vm.addRecurring(name, round2(billAmt ?: 0.0), billD ?: 1)
+                val charged = vm.addRecurring(name, round2(billAmt ?: 0.0), billDay)
                 notify(if (charged) "$name added and charged for this month" else "$name added", null)
-                billName = ""; billAmount = ""; billDay = "1"
+                billName = ""; billAmount = ""; billDay = 1
             },
-            enabled = billName.isNotBlank() && billAmt != null && billAmt > 0 && billD != null && billD in 1..31,
+            enabled = billName.isNotBlank() && billAmt != null && billAmt > 0,
         ) { Text("Add bill") }
         Gap(24); HorizontalDivider(); Gap(16)
 
