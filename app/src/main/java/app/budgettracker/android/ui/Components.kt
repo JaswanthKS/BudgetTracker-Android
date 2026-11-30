@@ -1,5 +1,6 @@
 package app.budgettracker.android.ui
 
+import app.budgettracker.android.data.CurrencyPref
 import android.app.DatePickerDialog
 import android.content.Context
 import androidx.compose.foundation.background
@@ -100,7 +101,7 @@ fun EditExpenseDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("Item") }, singleLine = true)
                 OutlinedTextField(
-                    amount, { amount = it }, label = { Text("Amount ($)") }, singleLine = true,
+                    amount, { amount = it }, label = { Text("Amount (${CurrencyPref.current.symbol})") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     isError = amt == null || amt <= 0,
                 )
@@ -161,7 +162,7 @@ fun AmountDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (nameLabel != null) OutlinedTextField(name, { name = it }, label = { Text(nameLabel) }, singleLine = true)
                 OutlinedTextField(
-                    amount, { amount = it }, label = { Text("Amount ($)") }, singleLine = true,
+                    amount, { amount = it }, label = { Text("Amount (${CurrencyPref.current.symbol})") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
                 if (showDate) OutlinedButton(onClick = { pickDate(context, date) { date = it } }) { Text(dateChipLabel(date, LocalDate.now())) }

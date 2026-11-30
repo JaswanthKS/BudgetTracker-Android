@@ -76,6 +76,8 @@ data class Settings(
     /** category -> monthly limit in dollars */
     val limits: Map<String, Double> = emptyMap(),
     val goals: List<Goal> = emptyList(),
+    /** currency code the person chose (see Cur); empty until they choose */
+    val currency: String = "",
 ) {
     fun toMap(): Map<String, Any> = mapOf(
         "budget" to budget,
@@ -84,6 +86,7 @@ data class Settings(
         "recurring" to recurring.map { it.toMap() },
         "limits" to limits,
         "goals" to goals.map { it.toMap() },
+        "currency" to currency,
     )
 
     companion object {
@@ -110,7 +113,8 @@ data class Settings(
             }?.toMap() ?: emptyMap()
             val goals = (m["goals"] as? List<*>)?.mapNotNull { (it as? Map<*, *>)?.let(Goal::fromMap) }
                 ?.distinctBy { it.id } ?: emptyList()
-            return Settings(budget, presets, learn, recurring, limits, goals)
+            val currency = (m["currency"] as? String)?.takeIf { c -> Cur.entries.any { it.code == c } } ?: ""
+            return Settings(budget, presets, learn, recurring, limits, goals, currency)
         }
     }
 }

@@ -1,5 +1,6 @@
 package app.budgettracker.android
 
+import app.budgettracker.android.data.CurrencyPref
 import android.app.Activity
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -111,7 +112,10 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             onError = { Report.problem("sync entries", it); _syncError.value = it.message; itemsIn = true; markLoaded() },
         )
         listeners += r.listenSettings(
-            onChange = { _settings.value = it; settingsIn = true; markLoaded() },
+            onChange = {
+                _settings.value = it; settingsIn = true; markLoaded()
+                if (it.currency.isNotEmpty()) CurrencyPref.set(it.currency)
+            },
             onError = { Report.problem("sync settings", it); settingsIn = true; markLoaded() },
         )
     }
@@ -201,6 +205,12 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     fun forget(name: String) {
         _settings.value = _settings.value.copy(learn = _settings.value.learn - name)
         repo?.forget(name)
+    }
+
+    fun setCurrency(code: String) {
+        CurrencyPref.set(code)
+        _settings.value = _settings.value.copy(currency = code)
+        repo?.setCurrency(code)
     }
 
     fun setBudget(b: Double) {

@@ -1,5 +1,6 @@
 package app.budgettracker.android
 
+import app.budgettracker.android.data.CurrencyPref
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -16,6 +17,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Appearance.load(this)
+        CurrencyPref.load(this)
         enableEdgeToEdge()
         setContent {
             val dark = isDarkAppearance()
