@@ -45,6 +45,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.0")
 
+    // Home-screen widget
+    implementation("androidx.glance:glance-appwidget:1.1.1")
+
     // Firebase: Google sign-in + Firestore cloud sync (works offline, syncs when back online)
     implementation(platform("com.google.firebase:firebase-bom:33.13.0"))
     implementation("com.google.firebase:firebase-auth")

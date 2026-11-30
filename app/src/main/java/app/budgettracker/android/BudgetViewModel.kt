@@ -27,6 +27,12 @@ import app.budgettracker.android.data.encodeBackup
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.delay
+import androidx.glance.appwidget.updateAll
+import app.budgettracker.android.widget.BudgetWidget
+import app.budgettracker.android.widget.WidgetStore
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -65,6 +71,21 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         Firebase.auth.addAuthStateListener(authListener) // also fires right away with the current user
+        // keep the home-screen widget in step with today's total and the one-tap buttons
+        viewModelScope.launch {
+            combine(_user, _items, _settings, _loaded) { u, items, s, loaded -> Triple(u != null && loaded, items, s) }
+                .collectLatest { (ready, items, s) ->
+                    if (!ready && _user.value != null) return@collectLatest // still loading: keep the last widget data
+                    delay(300)
+                    val today = LocalDate.now().toString()
+                    WidgetStore.save(
+                        getApplication<Application>(), ready,
+                        items.filter { it.date == today }.sumOf { it.amount },
+                        s.presets.map { WidgetStore.Button(it.name, it.amount, Categories.of(it.name, s.learn)) },
+                    )
+                    runCatching { BudgetWidget().updateAll(getApplication<Application>()) }
+                }
+        }
     }
 
     private fun markLoaded() { _loaded.value = itemsIn && settingsIn }
