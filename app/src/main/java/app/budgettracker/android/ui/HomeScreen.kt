@@ -286,7 +286,7 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify) {
             limits.forEach { l ->
                 val color = when {
                     l.fraction > 1.0 -> MaterialTheme.colorScheme.error
-                    l.fraction >= 0.8 -> Amber
+                    l.fraction >= 0.8 -> LocalCaution.current
                     else -> MaterialTheme.colorScheme.primary
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {

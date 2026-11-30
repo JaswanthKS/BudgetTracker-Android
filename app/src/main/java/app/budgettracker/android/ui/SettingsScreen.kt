@@ -3,7 +3,17 @@ package app.budgettracker.android.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.ui.draw.clip
+import androidx.glance.appwidget.updateAll
+import app.budgettracker.android.widget.BudgetWidget
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -82,6 +92,38 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("Settings", fontSize = 30.sp)
         Gap(16)
+
+        // ---------- appearance (saved on this phone) ----------
+        SectionTitle("Appearance")
+        Gap(8)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ThemeMode.entries.forEach { m ->
+                FilterChip(
+                    selected = Appearance.mode == m,
+                    onClick = { Appearance.set(context, mode = m) },
+                    label = { Text(m.label) },
+                )
+            }
+        }
+        Gap(12)
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Accent.entries.forEach { a ->
+                val chosen = Appearance.accent == a
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape)
+                        .background(if (isDarkAppearance()) a.dark else a.light)
+                        .border(if (chosen) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                        .clickable {
+                            Appearance.set(context, accent = a)
+                            scope.launch { runCatching { BudgetWidget().updateAll(context) } }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) { if (chosen) Text("✓", color = MaterialTheme.colorScheme.onPrimary, fontSize = 16.sp) }
+            }
+        }
+        Text("Accent: ${Appearance.accent.label}. Black mode uses true black, which saves battery on OLED screens.",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+        Gap(24); HorizontalDivider(); Gap(16)
 
         // ---------- budget ----------
         SectionTitle("Monthly budget")
