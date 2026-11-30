@@ -1,5 +1,6 @@
 package app.budgettracker.android.ui
 
+import app.budgettracker.android.data.money
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -149,7 +150,7 @@ fun AccentPickerSheet(initial: Color, onDismiss: () -> Unit, onPick: (Color) -> 
                         Box(
                             Modifier.clip(RoundedCornerShape(12.dp)).border(1.dp, shown, RoundedCornerShape(12.dp))
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
-                        ) { Text("Coffee $4.50", color = shown, fontSize = 14.sp) }
+                        ) { Text("Coffee ${money(4.5)}", color = shown, fontSize = 14.sp) }
                     }
                     Spacer(Modifier.height(12.dp))
                     LinearProgressIndicator(
@@ -159,7 +160,7 @@ fun AccentPickerSheet(initial: Color, onDismiss: () -> Unit, onPick: (Color) -> 
                         drawStopIndicator = {}, gapSize = 0.dp,
                     )
                     Spacer(Modifier.height(4.dp))
-                    Text("$357.90 left this month", fontSize = 13.sp, color = shown)
+                    Text("${money(357.9)} left this month", fontSize = 13.sp, color = shown)
                 }
             }
             if (use.toArgb() != raw.toArgb()) {

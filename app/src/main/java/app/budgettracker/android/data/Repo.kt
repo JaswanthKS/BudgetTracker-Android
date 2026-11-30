@@ -105,6 +105,8 @@ class Repo(uid: String) {
 
     // ---------- settings: each field merged on its own ----------
 
+    fun setCurrency(code: String) { settingsDoc.set(mapOf("currency" to code), SetOptions.merge()).reportFailure("save settings") }
+
     fun setBudget(b: Double) { settingsDoc.set(mapOf("budget" to b), SetOptions.merge()).reportFailure("save settings") }
 
     fun setPresets(list: List<Preset>) {

@@ -1,5 +1,9 @@
 package app.budgettracker.android.ui
 
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import app.budgettracker.android.data.Cur
+import app.budgettracker.android.data.CurrencyPref
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -160,13 +164,33 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         Gap(24); HorizontalDivider(); Gap(16)
 
+        // ---------- currency ----------
+        SectionTitle("Currency")
+        var currencyMenu by remember { mutableStateOf(false) }
+        Box {
+            OutlinedButton(onClick = { currencyMenu = true }) {
+                Text("${CurrencyPref.current.symbol}  ${CurrencyPref.current.label} (${CurrencyPref.current.code}) ▾")
+            }
+            DropdownMenu(expanded = currencyMenu, onDismissRequest = { currencyMenu = false }) {
+                Cur.entries.forEach { c ->
+                    DropdownMenuItem(
+                        text = { Text("${c.symbol}  ${c.label}") },
+                        onClick = { currencyMenu = false; vm.setCurrency(c.code); refreshWidget(); notify("Currency set to ${c.code}", null) },
+                    )
+                }
+            }
+        }
+        Text("Changes how amounts are shown on this account. Existing entries are not converted.",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+        Gap(24); HorizontalDivider(); Gap(16)
+
         // ---------- budget ----------
         SectionTitle("Monthly budget")
         var budgetText by remember(settings.budget) { mutableStateOf(if (settings.budget > 0) "%.0f".format(settings.budget) else "") }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 budgetText, { budgetText = it }, Modifier.weight(1f), singleLine = true,
-                prefix = { Text("$") }, placeholder = { Text("e.g. 800") },
+                prefix = { Text(CurrencyPref.current.symbol) }, placeholder = { Text("e.g. 800") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             )
             Button(onClick = {
@@ -194,7 +218,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
                 OutlinedTextField(r.name, { r.name = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text("Name") })
                 OutlinedTextField(
                     r.amount, { r.amount = it }, Modifier.width(96.dp).padding(start = 6.dp), singleLine = true,
-                    prefix = { Text("$") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    prefix = { Text(CurrencyPref.current.symbol) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
                 // removing a button saves right away (with Undo), so it can't come back after switching tabs.
                 // Only the button goes; entries already added with it stay.
@@ -239,7 +263,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
             OutlinedTextField(goalName, { goalName = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text("e.g. Emergency fund") })
             OutlinedTextField(
                 goalTarget, { goalTarget = it }, Modifier.width(120.dp).padding(start = 6.dp), singleLine = true,
-                prefix = { Text("$") }, placeholder = { Text("3000") },
+                prefix = { Text(CurrencyPref.current.symbol) }, placeholder = { Text("3000") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             )
         }
@@ -275,7 +299,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
             }
             OutlinedTextField(
                 limitAmount, { limitAmount = it }, Modifier.width(120.dp), singleLine = true,
-                prefix = { Text("$") }, placeholder = { Text("150") },
+                prefix = { Text(CurrencyPref.current.symbol) }, placeholder = { Text("150") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             )
         }
@@ -312,7 +336,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
             OutlinedTextField(billName, { billName = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text("e.g. Rent") })
             OutlinedTextField(
                 billAmount, { billAmount = it }, Modifier.width(96.dp).padding(start = 6.dp), singleLine = true,
-                prefix = { Text("$") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                prefix = { Text(CurrencyPref.current.symbol) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             )
             OutlinedTextField(
                 billDay, { billDay = it.filter(Char::isDigit).take(2) }, Modifier.width(72.dp).padding(start = 6.dp),

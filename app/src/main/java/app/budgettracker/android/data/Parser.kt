@@ -53,7 +53,7 @@ data class Parsed(
     val category: String = Categories.OTHER,
 )
 
-private val NUMBER = Regex("""[$]?\s*(\d+(?:\.\d+)?|\.\d+)""")
+private val NUMBER = Regex("""[$₹€£]?\s*(\d+(?:\.\d+)?|\.\d+)""")
 
 fun round2(x: Double): Double = (x * 100).roundToLong() / 100.0
 

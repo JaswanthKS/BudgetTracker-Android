@@ -1,5 +1,6 @@
 package app.budgettracker.android.widget
 
+import app.budgettracker.android.data.CurrencyPref
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -52,6 +53,7 @@ private val KeyCategory = ActionParameters.Key<String>("category")
 /** Home-screen widget: today's total plus up to four one-tap buttons. */
 class BudgetWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        CurrencyPref.load(context)
         val snap = WidgetStore.read(context)
         val accent = Appearance.storedDarkShade(context)
         provideContent { Content(snap, accent) }

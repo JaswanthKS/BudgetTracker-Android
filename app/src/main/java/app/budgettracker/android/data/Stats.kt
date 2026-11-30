@@ -55,12 +55,9 @@ fun List<Expense>.inRange(from: LocalDate, until: LocalDate): List<Expense> {
 
 fun List<Expense>.sumRange(from: LocalDate, until: LocalDate): Double = inRange(from, until).sumOf { it.amount }
 
-private val CURRENCY = NumberFormat.getCurrencyInstance(Locale.US)
-private val CURRENCY0 = NumberFormat.getCurrencyInstance(Locale.US).apply { maximumFractionDigits = 0 }
-
-fun money(x: Double): String = CURRENCY.format(x)
+fun money(x: Double): String = CurrencyPref.current.format(x)
 /** Drops cents once numbers get big, so tiles stay readable. */
-fun moneyShort(x: Double): String = if (x >= 1000) CURRENCY0.format(x) else CURRENCY.format(x)
+fun moneyShort(x: Double): String = if (x >= 1000) CurrencyPref.current.formatWhole(x) else CurrencyPref.current.format(x)
 
 /** A headline figure compared with the same stretch of the previous period. */
 data class Figure(val label: String, val value: Double, val previous: Double, val versus: String)
