@@ -1,5 +1,6 @@
 package app.budgettracker.android.ui
 
+import kotlinx.coroutines.tasks.await
 import app.budgettracker.android.data.Reminder
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
@@ -458,10 +459,33 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
 
         Gap(24); HorizontalDivider(); Gap(16)
         SectionTitle("Help")
-        Text("Something not working, or an idea? Send it straight to the developer.",
+        Text("Something not working, or an idea? Tell the developer. Every note is read.",
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Gap(8)
-        OutlinedButton(onClick = { sendFeedback(context) }) { Text("Send feedback") }
+        var showFeedback by remember { mutableStateOf(false) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = { showFeedback = true }) { Text("Send feedback") }
+            TextButton(onClick = { sendFeedback(context) }) { Text("Email instead") }
+        }
+        if (showFeedback) FeedbackDialog(
+            email = user?.email,
+            onDismiss = { showFeedback = false },
+            onSend = { type, message, details, reply ->
+                showFeedback = false
+                val uid = user?.uid
+                val task = app.budgettracker.android.data.Feedback.send(
+                    type, message, details, if (reply && uid != null && user?.email != null) uid to user!!.email!! else null,
+                )
+                scope.launch {
+                    // offline writes are kept by the phone and sent later, so don't wait forever
+                    when (kotlinx.coroutines.withTimeoutOrNull(8000) { runCatching { task.await() }.isSuccess }) {
+                        true -> notify("Thanks! Your feedback was sent", null)
+                        false -> notify("Couldn't send your feedback. Please try again or use Email instead", null)
+                        null -> notify("Saved. It will be sent when you're back online", null)
+                    }
+                }
+            },
+        )
         Text("App version ${BuildConfig.VERSION_NAME}", fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
 

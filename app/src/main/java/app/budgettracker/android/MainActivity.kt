@@ -1,5 +1,6 @@
 package app.budgettracker.android
 
+import app.budgettracker.android.data.Diagnostics
 import app.budgettracker.android.ui.LockScreen
 import app.budgettracker.android.ui.AppLock
 import app.budgettracker.android.data.Reminder
@@ -32,6 +33,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Appearance.load(this)
+        Diagnostics.init(this)
         CurrencyPref.load(this)
         AppLock.load(this)
         Reminder.load(this)

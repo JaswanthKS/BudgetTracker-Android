@@ -14,6 +14,7 @@ object Report {
     fun problem(where: String, t: Throwable) {
         // The user backing out of sign-in, or a screen closing mid-task, isn't a bug
         if (t is GetCredentialCancellationException || t is CancellationException) return
+        Diagnostics.add(where, t)
         runCatching {
             val c = FirebaseCrashlytics.getInstance()
             c.setCustomKey("where", where)
