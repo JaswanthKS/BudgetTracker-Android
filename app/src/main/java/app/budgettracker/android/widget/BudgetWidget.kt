@@ -35,11 +35,12 @@ import app.budgettracker.android.MainActivity
 import app.budgettracker.android.data.Expense
 import app.budgettracker.android.data.Repo
 import app.budgettracker.android.data.money
+import app.budgettracker.android.ui.Appearance
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import java.time.LocalDate
 
-private val Teal = Color(0xFF0B5D63)
+private val Ink = Color(0xFF111111)
 private val White = ColorProvider(Color.White)
 private val Faded = ColorProvider(Color(0xCCFFFFFF))
 
@@ -51,13 +52,14 @@ private val KeyCategory = ActionParameters.Key<String>("category")
 class BudgetWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val snap = WidgetStore.read(context)
-        provideContent { Content(snap) }
+        val accent = Appearance.storedAccent(context).dark
+        provideContent { Content(snap, accent) }
     }
 
     @Composable
-    private fun Content(s: WidgetStore.Snapshot) {
+    private fun Content(s: WidgetStore.Snapshot, accent: Color) {
         Column(
-            GlanceModifier.fillMaxSize().background(Teal).cornerRadius(18.dp).padding(12.dp)
+            GlanceModifier.fillMaxSize().background(Color.Black).cornerRadius(18.dp).padding(12.dp)
                 .clickable(actionStartActivity<MainActivity>()),
         ) {
             Text("Spent today", style = TextStyle(color = Faded, fontSize = 12.sp))
@@ -71,7 +73,7 @@ class BudgetWidget : GlanceAppWidget() {
                         row.forEach { b ->
                             Box(GlanceModifier.defaultWeight().padding(2.dp)) {
                                 Box(
-                                    GlanceModifier.fillMaxWidth().background(Color.White).cornerRadius(10.dp)
+                                    GlanceModifier.fillMaxWidth().background(accent).cornerRadius(10.dp)
                                         .padding(vertical = 8.dp, horizontal = 4.dp)
                                         .clickable(actionRunCallback<AddFromWidget>(actionParametersOf(
                                             KeyName to b.name, KeyAmount to b.amount, KeyCategory to b.category,
@@ -80,7 +82,7 @@ class BudgetWidget : GlanceAppWidget() {
                                 ) {
                                     Text(
                                         "${b.name} ${money(b.amount)}", maxLines = 1,
-                                        style = TextStyle(color = ColorProvider(Teal), fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                                        style = TextStyle(color = ColorProvider(Ink), fontSize = 13.sp, fontWeight = FontWeight.Medium),
                                     )
                                 }
                             }
