@@ -3,7 +3,13 @@ package app.budgettracker.android.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -106,21 +112,49 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
             }
         }
         Gap(12)
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Accent.entries.forEach { a ->
+        var showPicker by remember { mutableStateOf(false) }
+        val dark = isDarkAppearance()
+        fun refreshWidget() { scope.launch { runCatching { BudgetWidget().updateAll(context) } } }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Accent.presets.forEach { a ->
                 val chosen = Appearance.accent == a
+                val grow by animateFloatAsState(if (chosen) 1.12f else 1f, spring(Spring.DampingRatioMediumBouncy), label = "accent")
                 Box(
-                    Modifier.size(40.dp).clip(CircleShape)
-                        .background(if (isDarkAppearance()) a.dark else a.light)
+                    Modifier.size(40.dp).scale(grow).clip(CircleShape)
+                        .background(if (dark) a.dark else a.light)
                         .border(if (chosen) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                        .clickable {
-                            Appearance.set(context, accent = a)
-                            scope.launch { runCatching { BudgetWidget().updateAll(context) } }
-                        },
+                        .clickable { Appearance.set(context, accent = a); refreshWidget() },
                     contentAlignment = Alignment.Center,
                 ) { if (chosen) Text("✓", color = MaterialTheme.colorScheme.onPrimary, fontSize = 16.sp) }
             }
+            // custom: a rainbow ring, filled with the picked color once it's in use
+            val customOn = Appearance.accent == Accent.CUSTOM
+            val growC by animateFloatAsState(if (customOn) 1.12f else 1f, spring(Spring.DampingRatioMediumBouncy), label = "custom")
+            Box(
+                Modifier.size(40.dp).scale(growC).clip(CircleShape)
+                    .background(Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)))
+                    .clickable { showPicker = true },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier.size(28.dp).clip(CircleShape)
+                        .background(if (customOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(if (customOn) "✓" else "+", fontSize = 16.sp,
+                        color = if (customOn) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                }
+            }
         }
+        if (showPicker) AccentPickerSheet(
+            initial = Appearance.custom,
+            onDismiss = { showPicker = false },
+            onPick = { c ->
+                showPicker = false
+                Appearance.set(context, accent = Accent.CUSTOM, custom = c)
+                refreshWidget()
+            },
+        )
         Text("Accent: ${Appearance.accent.label}. Black mode uses true black, which saves battery on OLED screens.",
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         Gap(24); HorizontalDivider(); Gap(16)
