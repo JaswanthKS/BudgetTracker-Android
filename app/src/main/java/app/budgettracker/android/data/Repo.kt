@@ -97,6 +97,12 @@ class Repo(uid: String) {
         settingsDoc.set(mapOf("recurring" to list.map { it.toMap() }), SetOptions.merge())
     }
 
+    /** amount <= 0 removes the limit */
+    fun setLimit(category: String, amount: Double) {
+        val v: Any = if (amount > 0) amount else FieldValue.delete()
+        settingsDoc.set(mapOf("limits" to mapOf(category to v)), SetOptions.merge())
+    }
+
     fun learn(name: String, category: String) {
         settingsDoc.set(mapOf("learn" to mapOf(name to category)), SetOptions.merge())
     }

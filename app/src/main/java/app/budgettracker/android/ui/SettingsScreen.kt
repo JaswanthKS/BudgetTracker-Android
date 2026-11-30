@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.budgettracker.android.BudgetViewModel
+import app.budgettracker.android.data.Categories
 import app.budgettracker.android.data.Period
 import app.budgettracker.android.data.Preset
 import app.budgettracker.android.data.money
@@ -127,6 +128,42 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
                 vm.setPresets(list); notify("Buttons saved", null)
             }) { Text("Save buttons") }
         }
+        Gap(24); HorizontalDivider(); Gap(16)
+
+        // ---------- category limits ----------
+        SectionTitle("Category limits")
+        Text("A monthly cap for a category. Home shows how much is left, and you're warned at 80% and when you go over.",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Gap(8)
+        settings.limits.entries.sortedBy { it.key }.forEach { (cat, lim) ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(cat, Modifier.weight(1f))
+                Text("${money(lim)}/month", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = { vm.setLimit(cat, 0.0); notify("Limit removed for $cat", null) }) { Text("Remove") }
+            }
+        }
+        var limitCat by remember { mutableStateOf(Categories.names.first()) }
+        var limitAmount by remember { mutableStateOf("") }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Category", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                CategoryPicker(limitCat, { limitCat = it }, MaterialTheme.colorScheme.primary)
+            }
+            OutlinedTextField(
+                limitAmount, { limitAmount = it }, Modifier.width(120.dp), singleLine = true,
+                prefix = { Text("$") }, placeholder = { Text("150") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            )
+        }
+        val limitAmt = limitAmount.toDoubleOrNull()
+        Button(
+            onClick = {
+                vm.setLimit(limitCat, round2(limitAmt ?: 0.0))
+                notify("$limitCat limit set to ${money(round2(limitAmt ?: 0.0))}/month", null)
+                limitAmount = ""
+            },
+            enabled = limitAmt != null && limitAmt > 0,
+        ) { Text(if (limitCat in settings.limits) "Update limit" else "Set limit") }
         Gap(24); HorizontalDivider(); Gap(16)
 
         // ---------- recurring bills ----------

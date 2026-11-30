@@ -18,6 +18,7 @@ import app.budgettracker.android.data.Parsed
 import app.budgettracker.android.data.Preset
 import app.budgettracker.android.data.Recurring
 import app.budgettracker.android.data.dueCharges
+import app.budgettracker.android.data.money
 import app.budgettracker.android.data.Repo
 import app.budgettracker.android.data.Settings
 import app.budgettracker.android.data.decodeBackup
@@ -174,6 +175,37 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val v = maxOf(0.0, b)
         _settings.value = _settings.value.copy(budget = v)
         repo?.setBudget(v)
+    }
+
+    // ---------- category limits ----------
+
+    /** amount <= 0 removes the limit */
+    fun setLimit(category: String, amount: Double) {
+        val cur = _settings.value.limits
+        _settings.value = _settings.value.copy(limits = if (amount > 0) cur + (category to amount) else cur - category)
+        repo?.setLimit(category, amount)
+    }
+
+    /**
+     * After adding [added], a warning if any of their categories just passed 80% or 100% of its
+     * monthly limit (only counts entries dated this month). Null if nothing crossed a line.
+     */
+    fun limitWarning(added: List<Expense>, today: LocalDate = LocalDate.now()): String? {
+        val limits = _settings.value.limits
+        val month = today.toString().take(7)
+        val now = added.filter { it.date.startsWith(month) }
+        if (limits.isEmpty() || now.isEmpty()) return null
+        val warnings = now.map { it.category }.distinct().mapNotNull { cat ->
+            val lim = limits[cat] ?: return@mapNotNull null
+            val after = _items.value.filter { it.category == cat && it.date.startsWith(month) }.sumOf { it.amount }
+            val before = after - now.filter { it.category == cat }.sumOf { it.amount }
+            when {
+                after > lim && before <= lim -> "$cat is over its limit: ${money(after)} of ${money(lim)}"
+                after >= lim * 0.8 && before < lim * 0.8 -> "$cat at ${(after / lim * 100).toInt()}% of its ${money(lim)} limit"
+                else -> null
+            }
+        }
+        return warnings.firstOrNull()
     }
 
     // ---------- recurring bills ----------
