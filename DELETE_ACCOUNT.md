@@ -10,6 +10,6 @@ You can delete your Budget Tracker account and all of its data at any time.
 This permanently deletes every entry, your budget, one-tap buttons and learned categories from all your phones, and removes your app account.
 
 ## Without the app
-Email **CONTACT_EMAIL_HERE** from the Google account you used, with the subject "Delete my Budget Tracker account". Your account and all its data will be deleted within 30 days, and you'll get a reply when it's done.
+Email **contact@spacecuriosity.com** from the Google account you used, with the subject "Delete my Budget Tracker account". Your account and all its data will be deleted within 30 days, and you'll get a reply when it's done.
 
 Nothing is kept after deletion.
