@@ -1,7 +1,7 @@
 <resources>
     <style name="Theme.BudgetTracker" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:statusBarColor">#0B5D63</item>
+        <item name="android:statusBarColor">#000000</item>
         <item name="android:windowBackground">#FFFFFF</item>
     </style>
-    <color name="ic_launcher_background">#0B5D63</color>
+    <color name="ic_launcher_background">#000000</color>
 </resources>

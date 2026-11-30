@@ -1,3 +1,13 @@
-# Only used if you turn on isMinifyEnabled for release.
+# Release build is shrunk with R8 (isMinifyEnabled = true).
+# Firebase, Glance and AndroidX ship their own rules; these cover what they don't.
+
+# Credential Manager finds its Play-services provider by reflection
 -if class androidx.credentials.CredentialManager
 -keep class androidx.credentials.playservices.** { *; }
+
+# Widget "+" buttons: Glance creates the callback class by name
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { <init>(); }
+
+# Keep line numbers in crash reports in Play Console, but hide the original file names
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

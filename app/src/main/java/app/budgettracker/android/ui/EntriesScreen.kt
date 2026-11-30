@@ -40,8 +40,12 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
     val year = rememberToday().year
 
     val q = query.trim().lowercase()
-    val shown = if (q.isEmpty()) items else items.filter { "${it.name} ${it.category}".lowercase().contains(q) }
-    val days = shown.groupBy { it.date }.toSortedMap(compareByDescending { it })
+    val shown = remember(items, q) { if (q.isEmpty()) items else items.filter { "${it.name} ${it.category}".lowercase().contains(q) } }
+    // grouped and sorted once per change, not on every scroll frame
+    val days = remember(shown) {
+        shown.groupBy { it.date }.toSortedMap(compareByDescending { it })
+            .mapValues { (_, v) -> v.sortedByDescending { it.createdAt } to v.sumOf { it.amount } }
+    }
 
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -53,18 +57,19 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
         if (days.isEmpty()) Text(if (q.isEmpty()) "No entries yet." else "No matches.", Modifier.padding(16.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn(Modifier.fillMaxSize()) {
-            days.forEach { (date, list) ->
+            days.forEach { (date, group) ->
+                val (list, dayTotal) = group
                 item(key = "h$date") {
                     val d = LocalDate.parse(date)
                     Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                             Text(d.format(DAY_HEADER_FMT) + if (d.year != year) " ${d.year}" else "",
                                 Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                            Text(money(list.sumOf { it.amount }), fontWeight = FontWeight.SemiBold)
+                            Text(money(dayTotal), fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
-                items(list.sortedByDescending { it.createdAt }, key = { it.id }) { e ->
+                items(list, key = { it.id }) { e ->
                     Row(
                         Modifier.fillMaxWidth().clickable { editing = e }.padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,

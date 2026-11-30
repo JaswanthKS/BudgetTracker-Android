@@ -20,6 +20,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,13 +53,15 @@ fun InsightsScreen(vm: BudgetViewModel) {
     // ---------- chart buckets: end at the current period unless the selection is further back ----------
     val n = period.bars.toLong()
     val end = if (anchor < period.step(current, -(n - 1))) period.step(anchor, n / 2) else current
-    val bars = (n - 1 downTo 0).map { i ->
-        val a = period.step(end, -i)
-        Bar(a, period.shortLabel(a), items.sumRange(a, period.step(a, 1)))
+    val bars = remember(items, period, end) {
+        (n - 1 downTo 0).map { i ->
+            val a = period.step(end, -i)
+            Bar(a, period.shortLabel(a), items.sumRange(a, period.step(a, 1)))
+        }
     }
 
     val until = period.step(anchor, 1)
-    val list = items.inRange(anchor, until)
+    val list = remember(items, anchor, until) { items.inRange(anchor, until) }
     val total = list.sumOf { it.amount }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
