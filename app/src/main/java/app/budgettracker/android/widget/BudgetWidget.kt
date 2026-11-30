@@ -3,6 +3,7 @@ package app.budgettracker.android.widget
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -52,7 +53,7 @@ private val KeyCategory = ActionParameters.Key<String>("category")
 class BudgetWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val snap = WidgetStore.read(context)
-        val accent = Appearance.storedAccent(context).dark
+        val accent = Appearance.storedDarkShade(context)
         provideContent { Content(snap, accent) }
     }
 
@@ -82,7 +83,7 @@ class BudgetWidget : GlanceAppWidget() {
                                 ) {
                                     Text(
                                         "${b.name} ${money(b.amount)}", maxLines = 1,
-                                        style = TextStyle(color = ColorProvider(Ink), fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                                        style = TextStyle(color = ColorProvider(if (accent.luminance() > 0.42f) Ink else Color.White), fontSize = 13.sp, fontWeight = FontWeight.Medium),
                                     )
                                 }
                             }
