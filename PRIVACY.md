@@ -21,4 +21,4 @@ Your data is not sold or shared with anyone. The developer does not look at user
 - **Delete:** Settings → Delete account permanently deletes your account and all its data. You can also request deletion by email; see the Delete account page.
 
 ## Contact
-CONTACT_EMAIL_HERE
+contact@spacecuriosity.com
