@@ -5,6 +5,11 @@ import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
+import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.auth.FirebaseAuthException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.Firebase
@@ -39,6 +44,29 @@ object Auth {
     suspend fun signIn(activity: Activity): Result<FirebaseUser> = runCatching {
         Firebase.auth.signInWithCredential(googleCredential(activity, autoSelect = true)).await().user
             ?: error("Sign-in failed")
+    }
+
+    /** True when the person simply closed the account picker; nothing to report. */
+    fun cancelled(t: Throwable): Boolean = t is GetCredentialCancellationException
+
+    /**
+     * A friendly message plus a short code, so a screenshot of the sign-in screen tells the
+     * developer what went wrong. Uses exception types and framework strings (not class names),
+     * which survive code shrinking.
+     */
+    fun describeFailure(t: Throwable): Pair<String, String> {
+        val number = Regex("""\[(\d+)]""").find(t.message ?: "")?.groupValues?.get(1)
+        val generic = "Couldn’t sign in. Check your connection and try again."
+        val (msg, code) = when (t) {
+            is NoCredentialException ->
+                "No Google account found on this phone. Add one in your phone’s Settings, then try again." to "no-account"
+            is GetCredentialException ->
+                generic to t.type.substringAfterLast('.').removePrefix("TYPE_").lowercase().ifBlank { "credential" }
+            is FirebaseNetworkException -> "No internet connection. Check it and try again." to "network"
+            is FirebaseAuthException -> generic to t.errorCode.lowercase()
+            else -> generic to "other"
+        }
+        return msg to (if (number != null) "$code-$number" else code)
     }
 
     suspend fun signOut(activity: Activity) {

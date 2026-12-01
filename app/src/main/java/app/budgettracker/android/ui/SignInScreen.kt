@@ -115,8 +115,10 @@ fun SignInScreen() {
                     busy = true; error = null
                     scope.launch {
                         Auth.signIn(activity).onFailure {
+                            if (Auth.cancelled(it)) return@onFailure
                             Report.problem("sign in", it)
-                            error = "Couldn’t sign in. Check your connection and try again."
+                            val (msg, code) = Auth.describeFailure(it)
+                            error = "$msg\n(code: $code)"
                         }
                         busy = false
                     }

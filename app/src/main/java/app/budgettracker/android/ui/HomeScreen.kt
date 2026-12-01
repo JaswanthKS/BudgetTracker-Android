@@ -58,6 +58,13 @@ import java.util.Locale
 import kotlin.math.roundToInt
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -130,9 +137,21 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify) {
                 }
                 Gap(10)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { pickDate(context, date) { pickedDate = if (it == LocalDate.now()) null else it.toString() } }) { Text(dateChipLabel(date, today)) }
+                    OutlinedButton(
+                        onClick = { pickDate(context, date) { pickedDate = if (it == LocalDate.now()) null else it.toString() } },
+                        contentPadding = PaddingValues(start = 14.dp, end = 16.dp),
+                    ) {
+                        Icon(Icons.Filled.DateRange, contentDescription = "Choose date", modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(dateChipLabel(date, today))
+                    }
                     Button(onClick = { submit() }, modifier = Modifier.weight(1f)) { Text("Add") }
                 }
+                Text(
+                    if (date == today) "Tap the date to add spending for another day."
+                    else "Adding to ${dateChipLabel(date, today)}. Tap the date to change it.",
+                    Modifier.padding(top = 6.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
                 Gap(12)
                 Text("One tap", fontSize = 13.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Gap(4)
@@ -169,12 +188,17 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify) {
                         Text(
                             when {
                                 f.value == 0.0 && f.previous == 0.0 -> "nothing yet"
+                                f.previous < 0.005 -> "nothing spent ${f.versus}"
                                 abs(d) < 0.005 -> "same as ${f.versus}"
                                 d > 0 -> "▲ ${money(d)} more than ${f.versus}"
                                 else -> "▼ ${money(-d)} less than ${f.versus}"
                             },
                             fontSize = 12.sp,
-                            color = if (d > 0.005) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                            color = when {
+                                f.previous < 0.005 -> MaterialTheme.colorScheme.onSurfaceVariant
+                                d > 0.005 -> MaterialTheme.colorScheme.error
+                                else -> MaterialTheme.colorScheme.primary
+                            },
                         )
                     }
                 }

@@ -10,16 +10,16 @@ object Categories {
     const val OTHER = "Other"
 
     private val rules: List<Pair<String, String>> = listOf(
-        "Food & drinks" to """uber ?eats|doordash|grubhub|seamless|snack|coffee|tea\b|chai|lunch|dinner|breakfast|brunch|restaurant|pizza|starbucks|dunkin|food|biryani|burger|juice|cafe|chipotle|drink|samosa|mcdonald|kfc|taco|sandwich|bagel|boba|ice ?cream|dosa|beer|wine|soda|chips|halal|wings|noodle|ramen|sushi|dessert|cake""",
-        "Transport" to """path\b|nj ?transit|njt\b|subway|mta\b|metro|uber|lyft|bus\b|train|taxi|cab\b|citi ?bike|gas\b|fuel|toll|parking|ferry|amtrak|light ?rail|omny|e-?zpass""",
-        "Groceries" to """grocer|patel|walmart|costco|trader ?joe|aldi|shoprite|whole ?foods|bazaar|apna|h ?mart|vegetable|veggie|fruit|milk|rice|atta|dal\b|eggs|bread|stop ?& ?shop|key ?food|acme|subzi""",
+        "Food & drinks" to """uber ?eats|doordash|grubhub|seamless|snack|coffee|tea\b|chai|lunch|dinner|breakfast|brunch|restaurant|pizza|starbucks|dunkin|food|biryani|burger|juice|cafe|chipotle|drink|samosa|mcdonald|kfc|taco|sandwich|bagel|boba|ice ?cream|dosa|beer|wine|soda|chips|halal|wings|noodle|ramen|sushi|dessert|cake|swiggy|zomato|tiffin|thali|chaat|pani ?puri|idli|vada|paratha|canteen|mess\b|meal|pastry|donut|cookie|chocolate|candy|lassi|kulfi|mithai|sweets""",
+        "Transport" to """path\b|nj ?transit|njt\b|subway|mta\b|metro|uber|lyft|bus\b|train|taxi|cab\b|citi ?bike|gas\b(?! ?cylinder| ?bill)|fuel|toll|parking|ferry|amtrak|light ?rail|omny|e-?zpass|ola\b|rapido|auto\b(?! ?insurance)|rickshaw|petrol|diesel|cng\b|irctc|local train|namma""",
+        "Groceries" to """grocer|patel|walmart|costco|trader ?joe|aldi|shoprite|whole ?foods|bazaar|apna|h ?mart|vegetable|veggie|fruit|milk|rice|atta|dal\b|eggs|bread|stop ?& ?shop|key ?food|acme|subzi|blinkit|zepto|instamart|big ?basket|d ?mart|kirana|reliance fresh|sabzi|sabji|banana|apple\b|mango|orange|grape|berr(?:y|ies)|onion|tomato|potato|aloo|lemon|cucumber|spinach|carrot|chicken|mutton|fish\b|meat|paneer|tofu|ghee|curd|yogurt|butter|cheese|flour|sugar|salt\b|masala|spice|cereal|oats|egg\b""",
         "Laundry" to """wash|laundry|dry ?clean|dryer|detergent""",
-        "Bills & rent" to """rent\b|phone|mobile|internet|wifi|electric|pseg|utilit|bill\b|insurance|verizon|t-?mobile|at&t|mint\b|water bill""",
-        "Entertainment" to """movie|theat(?:re|er)|cinema|amc\b|regal|imax|fandango|popcorn|netflix|spotify|youtube|game|concert|prime video|hulu|disney|ticket|bowling|museum|club|show\b""",
-        "Shopping" to """amazon|cloth|shirt|pant|jeans|shoe|target|ikea|best ?buy|shopping|uniqlo|h&m|zara|mall|electronic|charger|headphone""",
-        "Health & fitness" to """gym|pharmacy|medicine|tablet|cvs|walgreens|doctor|dental|dentist|vitamin|protein|copay|clinic|planet fitness""",
-        "Personal care" to """hair ?cut|barber|salon|shampoo|soap|toiletr|razor|lotion|perfume""",
-        "Travel" to """flight|airline|hotel|airbnb|trip\b|luggage|visa fee|vacation""",
+        "Bills & rent" to """rent\b|phone|mobile|internet|wifi|electric|pseg|utilit|bill\b|insurance|verizon|t-?mobile|at&t|mint\b|water bill|recharge|jio\b|airtel|broadband|dth\b|tata ?play|gas cylinder|cylinder|lpg|gas bill|emi\b|loan""",
+        "Entertainment" to """movie|theat(?:re|er)|cinema|amc\b|regal|imax|fandango|popcorn|netflix|spotify|youtube|game|concert|prime video|hulu|disney|ticket|bowling|museum|club|show\b|hotstar|jio ?cinema|bookmyshow|pvr\b|inox""",
+        "Shopping" to """amazon|cloth|shirt|pant|jeans|shoe|target|ikea|best ?buy|shopping|uniqlo|h&m|zara|mall|electronic|charger|headphone|flipkart|myntra|meesho|ajio|croma|reliance digital""",
+        "Health & fitness" to """gym|pharmacy|medicine|tablet|cvs|walgreens|doctor|dental|dentist|vitamin|protein|copay|clinic|planet fitness|apollo|practo|1mg|pharmeasy|hospital|lab test|medical""",
+        "Personal care" to """hair ?cut|barber|salon|shampoo|soap|toiletr|razor|lotion|perfume|nykaa""",
+        "Travel" to """flight|airline|hotel|airbnb|trip\b|luggage|visa fee|vacation|makemytrip|goibibo|oyo\b|indigo|air india|redbus""",
         "Education" to """book|course|exam|comptia|udemy|class\b|tuition|certif|study""",
         "Gifts & giving" to """gift|donation|temple|church|charity""",
     )
