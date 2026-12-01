@@ -1,6 +1,13 @@
 package app.budgettracker.android.ui
 
 import kotlinx.coroutines.tasks.await
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import app.budgettracker.android.data.Reminder
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
@@ -130,135 +137,19 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
         }
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Text("Settings", fontSize = 30.sp)
-        Gap(16)
+    var page by rememberSaveable { mutableStateOf("main") }
+    androidx.activity.compose.BackHandler(enabled = page != "main") { page = "main" }
+    val activity = context as Activity
+    fun refreshWidget() { scope.launch { runCatching { BudgetWidget().updateAll(context) } } }
 
-        // ---------- appearance (saved on this phone) ----------
-        SectionTitle("Appearance")
-        Gap(8)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ThemeMode.entries.forEach { m ->
-                FilterChip(
-                    selected = Appearance.mode == m,
-                    onClick = { Appearance.set(context, mode = m) },
-                    label = { Text(m.label) },
-                )
-            }
-        }
-        Gap(12)
-        var showPicker by remember { mutableStateOf(false) }
-        val dark = isDarkAppearance()
-        fun refreshWidget() { scope.launch { runCatching { BudgetWidget().updateAll(context) } } }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Accent.presets.forEach { a ->
-                val chosen = Appearance.accent == a
-                val grow by animateFloatAsState(if (chosen) 1.12f else 1f, spring(Spring.DampingRatioMediumBouncy), label = "accent")
-                Box(
-                    Modifier.size(40.dp).scale(grow).clip(CircleShape)
-                        .background(if (dark) a.dark else a.light)
-                        .border(if (chosen) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                        .clickable { Appearance.set(context, accent = a); refreshWidget() },
-                    contentAlignment = Alignment.Center,
-                ) { if (chosen) Text("✓", color = MaterialTheme.colorScheme.onPrimary, fontSize = 16.sp) }
-            }
-            // custom: a rainbow ring, filled with the picked color once it's in use
-            val customOn = Appearance.accent == Accent.CUSTOM
-            val growC by animateFloatAsState(if (customOn) 1.12f else 1f, spring(Spring.DampingRatioMediumBouncy), label = "custom")
-            Box(
-                Modifier.size(40.dp).scale(growC).clip(CircleShape)
-                    .background(Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)))
-                    .clickable { showPicker = true },
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier.size(28.dp).clip(CircleShape)
-                        .background(if (customOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(if (customOn) "✓" else "+", fontSize = 16.sp,
-                        color = if (customOn) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
-                }
-            }
-        }
-        if (showPicker) AccentPickerSheet(
-            initial = Appearance.custom,
-            onDismiss = { showPicker = false },
-            onPick = { c ->
-                showPicker = false
-                Appearance.set(context, accent = Accent.CUSTOM, custom = c)
-                refreshWidget()
-            },
-        )
-        Text("Accent: ${Appearance.accent.label}. Black mode uses true black, which saves battery on OLED screens.",
-            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-        Gap(24); HorizontalDivider(); Gap(16)
-
-        // ---------- currency ----------
-        SectionTitle("Currency")
-        var currencyMenu by remember { mutableStateOf(false) }
-        Box {
-            OutlinedButton(onClick = { currencyMenu = true }) {
-                Text("${CurrencyPref.current.symbol}  ${CurrencyPref.current.label} (${CurrencyPref.current.code}) ▾")
-            }
-            DropdownMenu(expanded = currencyMenu, onDismissRequest = { currencyMenu = false }) {
-                Cur.entries.forEach { c ->
-                    DropdownMenuItem(
-                        text = { Text("${c.symbol}  ${c.label}") },
-                        onClick = { currencyMenu = false; vm.setCurrency(c.code); refreshWidget(); notify("Currency set to ${c.code}", null) },
-                    )
-                }
-            }
-        }
-        Text("Changes how amounts are shown on this account. Existing entries are not converted.",
-            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-        Gap(24); HorizontalDivider(); Gap(16)
-
-        // ---------- daily reminder ----------
-        SectionTitle("Daily reminder")
-        val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-            if (ok) Reminder.set(context, enabled = true)
-            else notify("Notifications are turned off for Budget Tracker in your phone's settings", null)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Remind me to log my spending", Modifier.weight(1f))
-            androidx.compose.material3.Switch(checked = Reminder.enabled, onCheckedChange = { on ->
-                val needsPermission = android.os.Build.VERSION.SDK_INT >= 33 &&
-                    androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) !=
-                    android.content.pm.PackageManager.PERMISSION_GRANTED
-                if (!on) Reminder.set(context, enabled = false)
-                else if (needsPermission) notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                else Reminder.set(context, enabled = true)
-            })
-        }
-        if (Reminder.enabled) {
-            val at = java.time.LocalTime.of(Reminder.hour, Reminder.minute).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a"))
-            OutlinedButton(onClick = {
-                android.app.TimePickerDialog(context, { _, h, m -> Reminder.set(context, hour = h, minute = m) }, Reminder.hour, Reminder.minute, false).show()
-            }) { Text("Every day at $at") }
-        }
-        Text("Only sent on days when you haven't logged anything yet.",
-            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-        Gap(24); HorizontalDivider(); Gap(16)
-
-        // ---------- app lock ----------
-        SectionTitle("App lock")
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Ask for fingerprint or screen lock to open", Modifier.weight(1f))
-            androidx.compose.material3.Switch(checked = AppLock.enabled, onCheckedChange = { on ->
-                val activity = context as? androidx.fragment.app.FragmentActivity
-                if (activity == null || !AppLock.available(context)) {
-                    notify("Set up a fingerprint or screen lock on this phone first", null)
-                } else {
-                    // confirm it's really the owner before turning the lock on or off
-                    AppLock.prompt(activity) { AppLock.set(context, on) }
-                }
-            })
-        }
-        Text("Locks when you open the app, and again after it has been in the background for a short while. This phone only.",
-            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-        Gap(24); HorizontalDivider(); Gap(16)
-
+    androidx.compose.animation.AnimatedContent(
+        targetState = page,
+        transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(90)) },
+        label = "settings page",
+    ) { pg ->
+    when (pg) {
+        "budget" -> SubPage("Budget, buttons and bills", { page = "main" }) {
+            AppCard {
         // ---------- budget ----------
         SectionTitle("Monthly budget")
         var budgetText by remember(settings.budget) { mutableStateOf(if (settings.budget > 0) "%.0f".format(settings.budget) else "") }
@@ -273,8 +164,10 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
                 vm.setBudget(v); notify(if (v > 0) "Budget set" else "Budget removed", null)
             }) { Text("Save") }
         }
-        Gap(24); HorizontalDivider(); Gap(16)
 
+            }
+            Gap(12)
+            AppCard {
         // ---------- one-tap buttons ----------
         SectionTitle("One-tap buttons")
         Text("Fixed-price items. Tap to add instantly, or type just the name.", fontSize = 13.sp,
@@ -316,8 +209,10 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
                 Text(if (unsaved) "Save buttons" else "Saved")
             }
         }
-        Gap(24); HorizontalDivider(); Gap(16)
 
+            }
+            Gap(12)
+            AppCard {
         // ---------- savings goals ----------
         SectionTitle("Savings goals")
         Text("Something you're saving toward. Add money to it from the Home screen.",
@@ -351,8 +246,10 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
             },
             enabled = goalName.isNotBlank() && goalAmt != null && goalAmt > 0,
         ) { Text("Add goal") }
-        Gap(24); HorizontalDivider(); Gap(16)
 
+            }
+            Gap(12)
+            AppCard {
         // ---------- category limits ----------
         SectionTitle("Category limits")
         Text("A monthly cap for a category. Home shows how much is left, and you're warned at 80% and when you go over.",
@@ -385,8 +282,10 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
             },
             enabled = limitAmt != null && limitAmt > 0,
         ) { Text(if (limitCat in settings.limits) "Update limit" else "Set limit") }
-        Gap(24); HorizontalDivider(); Gap(16)
 
+            }
+            Gap(12)
+            AppCard {
         // ---------- recurring bills ----------
         SectionTitle("Recurring bills")
         Text("Added automatically every month on their day. Removing a bill stops future charges; past ones stay.",
@@ -429,8 +328,12 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
             },
             enabled = billName.isNotBlank() && billAmt != null && billAmt > 0,
         ) { Text("Add bill") }
-        Gap(24); HorizontalDivider(); Gap(16)
 
+            }
+            Gap(12)
+        }
+        "categories" -> SubPage("Categories you\u2019ve taught it", { page = "main" }) {
+            AppCard {
         // ---------- learned categories ----------
         SectionTitle("Categories you've taught it")
         if (settings.learn.isEmpty()) Text("None yet. Change an item's category anywhere and it's remembered here.",
@@ -442,8 +345,99 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
                 TextButton(onClick = { vm.forget(name) }) { Text("Forget") }
             }
         }
-        Gap(24); HorizontalDivider(); Gap(16)
 
+            }
+            Gap(12)
+        }
+        "currency" -> SubPage("Currency and region", { page = "main" }) {
+            AppCard {
+        // ---------- currency ----------
+        SectionTitle("Currency")
+        var currencyMenu by remember { mutableStateOf(false) }
+        Box {
+            OutlinedButton(onClick = { currencyMenu = true }) {
+                Text("${CurrencyPref.current.symbol}  ${CurrencyPref.current.label} (${CurrencyPref.current.code}) ▾")
+            }
+            DropdownMenu(expanded = currencyMenu, onDismissRequest = { currencyMenu = false }) {
+                Cur.entries.forEach { c ->
+                    DropdownMenuItem(
+                        text = { Text("${c.symbol}  ${c.label}") },
+                        onClick = { currencyMenu = false; vm.setCurrency(c.code); refreshWidget(); notify("Currency set to ${c.code}", null) },
+                    )
+                }
+            }
+        }
+        Text("Changes how amounts are shown on this account. Existing entries are not converted.",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+
+            }
+            Gap(12)
+        }
+        "appearance" -> SubPage("Appearance", { page = "main" }) {
+            AppCard {
+        // ---------- appearance (saved on this phone) ----------
+        SectionTitle("Appearance")
+        Gap(8)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ThemeMode.entries.forEach { m ->
+                FilterChip(
+                    selected = Appearance.mode == m,
+                    onClick = { Appearance.set(context, mode = m) },
+                    label = { Text(m.label) },
+                )
+            }
+        }
+        Gap(12)
+        var showPicker by remember { mutableStateOf(false) }
+        val dark = isDarkAppearance()
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Accent.presets.forEach { a ->
+                val chosen = Appearance.accent == a
+                val grow by animateFloatAsState(if (chosen) 1.12f else 1f, spring(Spring.DampingRatioMediumBouncy), label = "accent")
+                Box(
+                    Modifier.size(40.dp).scale(grow).clip(CircleShape)
+                        .background(if (dark) a.dark else a.light)
+                        .border(if (chosen) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                        .clickable { Appearance.set(context, accent = a); refreshWidget() },
+                    contentAlignment = Alignment.Center,
+                ) { if (chosen) Text("✓", color = MaterialTheme.colorScheme.onPrimary, fontSize = 16.sp) }
+            }
+            // custom: a rainbow ring, filled with the picked color once it's in use
+            val customOn = Appearance.accent == Accent.CUSTOM
+            val growC by animateFloatAsState(if (customOn) 1.12f else 1f, spring(Spring.DampingRatioMediumBouncy), label = "custom")
+            Box(
+                Modifier.size(40.dp).scale(growC).clip(CircleShape)
+                    .background(Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)))
+                    .clickable { showPicker = true },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier.size(28.dp).clip(CircleShape)
+                        .background(if (customOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(if (customOn) "✓" else "+", fontSize = 16.sp,
+                        color = if (customOn) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
+        if (showPicker) AccentPickerSheet(
+            initial = Appearance.custom,
+            onDismiss = { showPicker = false },
+            onPick = { c ->
+                showPicker = false
+                Appearance.set(context, accent = Accent.CUSTOM, custom = c)
+                refreshWidget()
+            },
+        )
+        Text("Accent: ${Appearance.accent.label}. Black mode uses true black, which saves battery on OLED screens.",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+
+            }
+            Gap(12)
+        }
+        "data" -> SubPage("Data and backup", { page = "main" }) {
+            AppCard {
         // ---------- data ----------
         SectionTitle("Your data")
         Text("Saved to your account and synced to every phone you sign in on. Works offline too. A backup file is extra insurance.",
@@ -457,7 +451,11 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
             Text("Save as CSV (opens in Excel / Sheets)")
         }
 
-        Gap(24); HorizontalDivider(); Gap(16)
+            }
+            Gap(12)
+        }
+        "help" -> SubPage("Help and feedback", { page = "main" }) {
+            AppCard {
         SectionTitle("Help")
         Text("Something not working, or an idea? Tell the developer. Every note is read.",
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -489,7 +487,31 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
         Text("App version ${BuildConfig.VERSION_NAME}", fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
 
-        Gap(24); HorizontalDivider(); Gap(16)
+            }
+            Gap(12)
+            AppCard {
+                SectionTitle("Privacy")
+                Text("What is stored, and how to delete it.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Gap(8)
+                OutlinedButton(onClick = {
+                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://apps.spacecuriosity.com/budget-tracker/privacy/")))
+                }) { Text("Open privacy policy") }
+            }
+        }
+        "profile" -> SubPage("Profile", { page = "main" }) {
+            AppCard {
+                SectionTitle("Name")
+                Text("Shown in the greeting on Home. Kept on this phone.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Gap(8)
+                var nameText by remember { mutableStateOf(ProfilePrefs.name.ifBlank { user?.displayName?.substringBefore(' ').orEmpty() }) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(nameText, { nameText = it.take(30) }, Modifier.weight(1f), singleLine = true, placeholder = { Text("Your name") })
+                    Button(onClick = { ProfilePrefs.set(context, nameText); notify("Name saved", null) }) { Text("Save") }
+                }
+            }
+            Gap(12)
+            AppCard {
         SectionTitle("Account")
         Text(user?.email ?: "", fontSize = 14.sp)
         Gap(8)
@@ -517,7 +539,96 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
         )
-        Gap(32)
+            }
+            Gap(12)
+        }
+        else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+            Text("Settings", Modifier.padding(start = 4.dp, top = 20.dp), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Gap(14)
+            // ----- profile card -----
+            AppCard(Modifier.clickable { page = "profile" }) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    val shown = ProfilePrefs.name.ifBlank { user?.displayName?.substringBefore(' ').orEmpty() }
+                    Avatar(user?.photoUrl?.toString(), shown.firstOrNull() ?: user?.email?.firstOrNull() ?: '?')
+                    Column(Modifier.weight(1f)) {
+                        Text(shown.ifBlank { "Your profile" }, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text(user?.email ?: "Signed in with Google", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
+                    PathIcon(Icons24.CHEVRON, MaterialTheme.colorScheme.onSurfaceVariant, 16.dp, 2.2f)
+                }
+            }
+            Gap(12)
+            // ----- quick switches -----
+            AppCard(padding = 0.dp) {
+                val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+                    if (ok) Reminder.set(context, enabled = true)
+                    else notify("Notifications are turned off for Budget Tracker in your phone's settings", null)
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Daily reminder", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        val at = java.time.LocalTime.of(Reminder.hour, Reminder.minute).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a"))
+                        Text(if (Reminder.enabled) "Every day at $at, if nothing is logged yet" else "Off", fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (Reminder.enabled) TextButton(onClick = {
+                        android.app.TimePickerDialog(context, { _, h, m -> Reminder.set(context, hour = h, minute = m) }, Reminder.hour, Reminder.minute, false).show()
+                    }) { Text("Time") }
+                    androidx.compose.material3.Switch(checked = Reminder.enabled, onCheckedChange = { on ->
+                        val needsPermission = android.os.Build.VERSION.SDK_INT >= 33 &&
+                            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) !=
+                            android.content.pm.PackageManager.PERMISSION_GRANTED
+                        if (!on) Reminder.set(context, enabled = false)
+                        else if (needsPermission) notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        else Reminder.set(context, enabled = true)
+                    })
+                }
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("App lock", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text("Ask for fingerprint or screen lock to open", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    androidx.compose.material3.Switch(checked = AppLock.enabled, onCheckedChange = { on ->
+                        val a = context as? androidx.fragment.app.FragmentActivity
+                        if (a == null || !AppLock.available(context)) {
+                            notify("Set up a fingerprint or screen lock on this phone first", null)
+                        } else {
+                            // confirm it's really the owner before turning the lock on or off
+                            AppLock.prompt(a) { AppLock.set(context, on) }
+                        }
+                    })
+                }
+            }
+            Gap(12)
+            // ----- pages -----
+            val rows = listOf(
+                Triple("Budget, buttons and bills", if (settings.budget > 0) "${money(settings.budget)} / month" else "Not set", "budget"),
+                Triple("Categories you've taught it", if (settings.learn.isEmpty()) "None yet" else "${settings.learn.size}", "categories"),
+                Triple("Currency and region", CurrencyPref.current.code, "currency"),
+                Triple("Appearance", Appearance.mode.label, "appearance"),
+                Triple("Data and backup", "Export, restore", "data"),
+                Triple("Help and feedback", "v${BuildConfig.VERSION_NAME}", "help"),
+            )
+            AppCard(padding = 0.dp) {
+                rows.forEachIndexed { i, (title, value, key) ->
+                    Row(Modifier.fillMaxWidth().clickable { page = key }.padding(horizontal = 16.dp).height(56.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(title, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text(value, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        PathIcon(Icons24.CHEVRON, MaterialTheme.colorScheme.onSurfaceVariant, 16.dp, 2.2f)
+                    }
+                    if (i < rows.size - 1) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                }
+            }
+            Gap(12)
+            AppCard(Modifier.clickable { scope.launch { Auth.signOut(activity) } }, padding = 0.dp) {
+                Text("Sign out", Modifier.padding(horizontal = 16.dp).padding(vertical = 17.dp), fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.error)
+            }
+            Gap(24)
+        }
+    }
     }
 }
 
@@ -542,5 +653,17 @@ private fun sendFeedback(context: android.content.Context) {
     val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO, uri)
     runCatching { context.startActivity(intent) }.onFailure {
         android.widget.Toast.makeText(context, "No email app found. Write to contact@spacecuriosity.com", android.widget.Toast.LENGTH_LONG).show()
+    }
+}
+
+/** A settings page: a back button, a title, and the cards you pass in. */
+@Composable
+private fun SubPage(title: String, onBack: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        TextButton(onClick = onBack, Modifier.padding(top = 8.dp)) { Text("‹ Settings") }
+        Text(title, Modifier.padding(start = 4.dp), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Gap(14)
+        content()
+        Gap(32)
     }
 }

@@ -1,17 +1,44 @@
 # Budget Tracker (Android)
 
+![Version](https://img.shields.io/badge/version-1.0.2-blue) ![Platform](https://img.shields.io/badge/platform-Android-brightgreen) ![Built with](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF)
+
+**Current release: 1.0.2** (build 3). See [What's new](#whats-new) below.
+
 A personal budget app for you, your family and friends. Each person signs in with their own Google account and gets a private tracker. Every phone signed in to the same account shows the same data, kept in sync.
 
-- Type spending the way you'd say it: `coffee 4.50, groceries 32, bus 2.90`
-- Items are sorted into categories automatically (movie → Entertainment, uber eats → Food & drinks). Change one once and it's remembered.
-- One-tap buttons with fixed prices that each person sets up (e.g. Bus fare $2.90). Typing just the button name uses its price.
-- Totals for today, this week, month and year, each compared with the same point last period
-- Monthly budget: what's left, a safe amount to spend per day, and where the month is heading
-- Insights for Day/Week/Month/Year: chart, categories, top items, average per day, no-spend days
-- Entries list with search. Tap an entry to edit or delete it (with Undo).
-- Backup and restore as a file (the same format as the browser version), plus Save as CSV for Excel or Sheets
-- Works offline and syncs when the phone is back online. Two phones adding at the same time don't overwrite each other.
-- Settings → **Delete account** removes the account and all its data, which Google Play requires for apps with sign-in.
+## Features
+
+- **Add by typing:** tap **+** and write spending the way you'd say it: `coffee 4.50, groceries 32, bus 2.90`. Pick Today, Yesterday or any date.
+- **Automatic categories** with their own icons and colours (movie → Entertainment, uber eats → Food & drinks). Change one once and it's remembered.
+- **One-tap buttons** with fixed prices that each person sets up (e.g. Bus fare $2.90). Typing just the button name uses its price.
+- **Home:** this month at a glance with a budget ring, plus today, this week and this year compared with the same point last period. Recent entries, income, savings goals, category limits and upcoming bills sit below.
+- **Entries:** search, filter by period or category, sort by newest, oldest or largest, and swipe to delete (with Undo).
+- **Insights:** pick a category and a period, compare with the previous period or the same period last year, and see charts by category over time.
+- **Monthly budget:** what's left, a safe amount to spend per day, and where the month is heading.
+- **Settings:** a short list of pages (budget, categories, currency, appearance, data and backup, help) plus a Profile page with your Google photo.
+- **Your look:** light, dark or black mode and your choice of accent colour.
+- **Backup and restore** as a file (the same format as the browser version), plus Save as CSV for Excel or Sheets.
+- **Works offline** and syncs when the phone is back online. Two phones adding at the same time don't overwrite each other.
+- **App lock** with fingerprint or screen lock, and a daily reminder.
+- Settings → Profile → **Delete account** removes the account and all its data, which Google Play requires for apps with sign-in.
+
+## What's new
+
+### 1.0.2
+- New look: a hero card for this month, a floating **+** button with an add sheet, category icons and colours, cards and smoother transitions.
+- Entries: search, period, category and sort filters, and swipe to delete.
+- Insights: category filter, compare with the previous period or last year, category mix over time and a category ring chart.
+- Settings regrouped into short pages, with a new Profile page and Google photo.
+
+### 1.0.1
+- A date button when adding spending, so past days are easy to log.
+- More India-friendly food, grocery and transport words for automatic categories.
+- Calmer comparisons when there is nothing to compare with.
+- Sign-in errors now show a short code to help fix problems.
+- Offline spending cache is kept out of phone backups.
+
+### 1.0.0
+- First release for family and friends.
 
 **How it's built:** Kotlin + Jetpack Compose, Firebase Authentication (Google sign-in), Cloud Firestore. Package name: `app.budgettracker.android`.
 
@@ -69,7 +96,7 @@ Open the `BudgetTracker` folder in Android Studio and let Gradle sync. If sync c
    - **Target audience:** 18+.
 
 ### Updating later
-In `app/build.gradle.kts`, raise `versionCode` (2, 3, …) and `versionName`. Then build a new signed bundle and upload it to internal testing. Everyone's data stays in their accounts.
+In `app/build.gradle.kts`, raise `versionCode` (the current one is 3, so use 4 next) and `versionName` (currently 1.0.2), and add a line to **What's new** above. Then build a new signed bundle and upload it to internal testing. Everyone's data stays in their accounts.
 
 ### If someone emails asking to delete their account
 In the Firebase console:
