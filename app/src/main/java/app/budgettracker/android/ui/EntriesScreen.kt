@@ -11,7 +11,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -42,6 +46,7 @@ private val CATEGORY_OPTIONS = listOf("All categories") + Categories.names
 /** One block of the list: a heading (day or "Largest first") and its entries. */
 private class Section(val key: String, val title: String, val total: Double, val list: List<Expense>)
 
+@OptIn(ExperimentalMaterial3Api::class)
 /** Every entry, grouped by day. Search, pick a period or category, or sort by size. Tap one to edit. */
 @Composable
 fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
@@ -99,9 +104,10 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(money(total), fontSize = 20.sp, fontWeight = FontWeight.Bold, style = Tnum)
         }
-        if (sections.isEmpty()) Text(
-            if (items.isEmpty()) "No entries yet. Tap + to add one." else "Nothing matches these filters.",
-            Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+        if (sections.isEmpty()) EmptyState(
+            if (items.isEmpty()) Icons24.PLUS else Icons24.SEARCH,
+            if (items.isEmpty()) "No entries yet" else "Nothing matches",
+            if (items.isEmpty()) "Tap + and type something like “coffee 4.50”." else "Try another period or category, or clear the search.",
         )
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
             sections.forEach { s ->
@@ -114,10 +120,31 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
                 val n = s.list.size
                 items(s.list.size, key = { s.list[it].id }) { i ->
                     val e = s.list[i]
-                    Box(Modifier.clip(groupShape(i, n)).background(cardColor())) {
-                        Column {
-                            ExpenseRow(e, if (sortIdx == 2) "${e.category} · ${LocalDate.parse(e.date).format(DAY_HEADER_FMT)}" else e.category) { editing = e }
-                            if (i < n - 1) HorizontalDivider(Modifier.padding(start = 72.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    val shape = groupShape(i, n)
+                    val dismiss = rememberSwipeToDismissBoxState(confirmValueChange = { v ->
+                        if (v == SwipeToDismissBoxValue.EndToStart) {
+                            vm.remove(listOf(e))
+                            notify("Deleted ${e.name}") { vm.restore(listOf(e)) }
+                            true
+                        } else false
+                    })
+                    SwipeToDismissBox(
+                        state = dismiss,
+                        enableDismissFromStartToEnd = false,
+                        backgroundContent = {
+                            if (dismiss.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
+                                Box(Modifier.fillMaxSize().clip(shape).background(MaterialTheme.colorScheme.error).padding(end = 24.dp),
+                                    contentAlignment = Alignment.CenterEnd) {
+                                    Text("Delete", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onError)
+                                }
+                            }
+                        },
+                    ) {
+                        Box(Modifier.clip(shape).background(cardColor())) {
+                            Column {
+                                ExpenseRow(e, if (sortIdx == 2) "${e.category} · ${LocalDate.parse(e.date).format(DAY_HEADER_FMT)}" else e.category) { editing = e }
+                                if (i < n - 1) HorizontalDivider(Modifier.padding(start = 72.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                            }
                         }
                     }
                 }

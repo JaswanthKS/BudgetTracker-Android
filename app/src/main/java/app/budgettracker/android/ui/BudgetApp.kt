@@ -1,5 +1,10 @@
 package app.budgettracker.android.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -92,11 +97,17 @@ private fun MainScaffold(vm: BudgetViewModel) {
         Box(Modifier.padding(pad).fillMaxSize()) {
             if (!loaded) {
                 CircularProgressIndicator(Modifier.align(Alignment.Center))
-            } else when (tab) {
-                Tab.HOME -> HomeScreen(vm, notify, onSeeAll = { tab = Tab.ENTRIES })
-                Tab.ENTRIES -> EntriesScreen(vm, notify)
-                Tab.INSIGHTS -> InsightsScreen(vm)
-                Tab.SETTINGS -> SettingsScreen(vm, notify)
+            } else AnimatedContent(
+                targetState = tab,
+                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(100)) },
+                label = "tab",
+            ) { t ->
+                when (t) {
+                    Tab.HOME -> HomeScreen(vm, notify, onSeeAll = { tab = Tab.ENTRIES })
+                    Tab.ENTRIES -> EntriesScreen(vm, notify)
+                    Tab.INSIGHTS -> InsightsScreen(vm)
+                    Tab.SETTINGS -> SettingsScreen(vm, notify)
+                }
             }
         }
     }

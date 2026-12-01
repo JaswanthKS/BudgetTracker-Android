@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -234,5 +237,79 @@ fun Avatar(photoUrl: String?, letter: Char, size: Dp = 48.dp) {
         val b = bitmap
         if (b != null) Image(b, contentDescription = "Profile photo", Modifier.size(size), contentScale = ContentScale.Crop)
         else Text(letter.uppercase(), fontSize = (size.value * 0.38f).sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimary)
+    }
+}
+
+/** Friendly placeholder for a screen or list with nothing to show. */
+@Composable
+fun EmptyState(iconPath: String, title: String, body: String, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+            PathIcon(iconPath, MaterialTheme.colorScheme.primary, 30.dp, 1.8f)
+        }
+        Gap(12)
+        Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(body, Modifier.padding(top = 4.dp), fontSize = 14.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+class StackBar(val label: String, val parts: List<Pair<Color, Double>>, val highlighted: Boolean)
+
+/** One bar per period, each split into colored slices by category. */
+@Composable
+fun StackedBars(bars: List<StackBar>, modifier: Modifier = Modifier) {
+    val peak = (bars.maxOfOrNull { b -> b.parts.sumOf { it.second } } ?: 0.0).coerceAtLeast(0.01)
+    Column(modifier) {
+        Canvas(Modifier.fillMaxWidth().height(120.dp)) {
+            val n = bars.size.coerceAtLeast(1)
+            val gap = 6.dp.toPx()
+            val bw = (size.width - gap * (n - 1)) / n
+            bars.forEachIndexed { i, b ->
+                var y = size.height
+                val x = i * (bw + gap)
+                b.parts.forEach { (c, v) ->
+                    val h = (v / peak * size.height).toFloat()
+                    if (h > 0f) {
+                        drawRect(c.copy(alpha = if (b.highlighted) 1f else 0.5f), Offset(x, y - h), Size(bw, h))
+                        y -= h
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            bars.forEachIndexed { i, b ->
+                val show = b.highlighted || bars.size <= 7 || (bars.size - 1 - i) % 2 == 0
+                Text(
+                    if (show) b.label else "", Modifier.weight(1f), fontSize = 11.sp, textAlign = TextAlign.Center,
+                    maxLines = 1, softWrap = false,
+                    fontWeight = if (b.highlighted) FontWeight.Bold else FontWeight.Normal,
+                    color = if (b.highlighted) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** A ring split into category slices, with [content] in the middle. */
+@Composable
+fun Donut(parts: List<Pair<Color, Double>>, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val total = parts.sumOf { it.second }
+    val track = MaterialTheme.colorScheme.surfaceVariant
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.matchParentSize()) {
+            val w = 20.dp.toPx()
+            val inset = w / 2
+            val sz = Size(size.width - w, size.height - w)
+            if (total <= 0) drawArc(track, 0f, 360f, false, Offset(inset, inset), sz, style = Stroke(w))
+            else {
+                var start = -90f
+                parts.forEach { (c, v) ->
+                    val sweep = (v / total * 360f).toFloat()
+                    drawArc(c, start, (sweep - 1.5f).coerceAtLeast(0.5f), false, Offset(inset, inset), sz, style = Stroke(w))
+                    start += sweep
+                }
+            }
+        }
+        content()
     }
 }

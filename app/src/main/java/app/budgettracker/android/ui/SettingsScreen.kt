@@ -138,7 +138,12 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
     val activity = context as Activity
     fun refreshWidget() { scope.launch { runCatching { BudgetWidget().updateAll(context) } } }
 
-    when (page) {
+    androidx.compose.animation.AnimatedContent(
+        targetState = page,
+        transitionSpec = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)) androidx.compose.animation.togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(90)) },
+        label = "settings page",
+    ) { pg ->
+    when (pg) {
         "budget" -> SubPage("Budget, buttons and bills", { page = "main" }) {
             AppCard {
         // ---------- budget ----------
@@ -619,6 +624,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
             }
             Gap(24)
         }
+    }
     }
 }
 

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -186,10 +187,30 @@ fun InsightsScreen(vm: BudgetViewModel) {
         if (cat == null) {
             Gap(12)
             AppCard {
+                BlockTitle("Category mix over time")
+                Text("Each bar is split by category.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Gap(10)
+                val stack = remember(allItems, bars, period, anchor) {
+                    bars.map { b ->
+                        val byCat = allItems.inRange(b.key, period.step(b.key, 1)).groupBy { it.category }.mapValues { (_, v) -> v.sumOf { it.amount } }
+                        StackBar(b.label, Categories.names.mapNotNull { c -> byCat[c]?.let { catColor(c) to it } }, b.key == anchor)
+                    }
+                }
+                StackedBars(stack)
+            }
+            Gap(12)
+            AppCard {
                 BlockTitle("By category")
                 Gap(4)
                 val cats = list.groupBy { it.category }.mapValues { (_, v) -> v.sumOf { it.amount } }.entries.sortedByDescending { it.value }
-                if (cats.isEmpty()) Text("Nothing spent in this period.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (cats.isEmpty()) EmptyState(Icons24.BARS, "Nothing spent", "There is no spending in this period yet.")
+                else Donut(cats.map { catColor(it.key) to it.value }, Modifier.align(Alignment.CenterHorizontally).size(160.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(moneyShort(total), fontSize = 20.sp, fontWeight = FontWeight.Bold, style = Tnum)
+                        Text("total", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Gap(8)
                 val top = cats.firstOrNull()?.value ?: 1.0
                 cats.forEach { (c, v) ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
