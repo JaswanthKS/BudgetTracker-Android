@@ -88,7 +88,7 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit) {
     val today = rememberToday()
     val figs = remember(items, today) { headlineFigures(items, today) }
     val month = figs[2]
-    val b = remember(items, settings.budget, today) { budgetStatus(items, settings.budget, today) }
+    val b = remember(items, settings.budget, settings.recurring, today) { budgetStatus(items, settings.budget, today, settings.recurring) }
     val name = ProfilePrefs.name.ifBlank { user?.displayName?.substringBefore(' ').orEmpty() }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
@@ -277,8 +277,10 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit) {
                     fontSize = 14.sp, fontWeight = FontWeight.Medium,
                     color = if (b.left < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                 )
-                Text("At this pace the month ends near ${moneyShort(b.projected)}", fontSize = 13.sp,
-                    color = if (b.projected > b.budget) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                b.projected?.let { proj ->
+                    Text("Month-end estimate (bills counted once): ${moneyShort(proj)}", fontSize = 13.sp,
+                        color = if (proj > b.budget) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
 

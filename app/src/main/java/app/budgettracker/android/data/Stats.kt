@@ -91,15 +91,36 @@ fun limitStatuses(items: List<Expense>, limits: Map<String, Double>, today: Loca
 
 data class BudgetStatus(
     val budget: Double, val spent: Double, val left: Double,
-    val perDay: Double, val daysLeft: Int, val projected: Double,
+    val perDay: Double, val daysLeft: Int,
+    /** Expected month-end total, or null while there is too little data to say (first days of the month). */
+    val projected: Double?,
 )
 
-fun budgetStatus(items: List<Expense>, budget: Double, today: LocalDate): BudgetStatus? {
+/** Rent, phone, wifi and other once-a-month bills: they happen once, so they must not be multiplied by the days left. */
+private fun Expense.isFixed(): Boolean = id.startsWith("rec-") || category == "Bills & rent"
+
+/** Days of data needed before the month-end estimate is shown. */
+private const val MIN_DAYS_FOR_PACE = 5
+
+/**
+ * Month-end estimate = fixed bills (counted once, plus recurring bills still to come this month)
+ * + everyday spending extrapolated at its daily pace.
+ */
+fun budgetStatus(items: List<Expense>, budget: Double, today: LocalDate, recurring: List<Recurring> = emptyList()): BudgetStatus? {
     if (budget <= 0) return null
     val ms = today.withDayOfMonth(1)
-    val spent = items.sumRange(ms, today.plusDays(1))
+    val month = items.inRange(ms, today.plusDays(1))
+    val spent = month.sumOf { it.amount }
     val dim = today.lengthOfMonth()
     val daysLeft = dim - today.dayOfMonth + 1
     val left = budget - spent
-    return BudgetStatus(budget, spent, left, maxOf(0.0, left) / daysLeft, daysLeft, spent / today.dayOfMonth * dim)
+
+    val fixedSoFar = month.filter { it.isFixed() }.sumOf { it.amount }
+    val everydaySoFar = spent - fixedSoFar
+    val thisMonth = java.time.YearMonth.from(today)
+    val fixedToCome = recurring.filter { java.time.YearMonth.parse(it.lastAdded).isBefore(thisMonth) }.sumOf { it.amount }
+    val projected = if (today.dayOfMonth < MIN_DAYS_FOR_PACE) null
+    else fixedSoFar + fixedToCome + everydaySoFar / today.dayOfMonth * dim
+
+    return BudgetStatus(budget, spent, left, maxOf(0.0, left) / daysLeft, daysLeft, projected)
 }
