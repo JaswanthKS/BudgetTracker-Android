@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: what goes into Google's phone backup and phone-to-phone transfer.
+     Spending data already lives in the person's account, so the offline Firestore cache
+     (and WorkManager's job list) are left out. Small settings like currency are kept. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="database" path="." />
+    </device-transfer>
+</data-extraction-rules>
