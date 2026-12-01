@@ -103,14 +103,14 @@ private fun onColor(c: Color) = if (c.luminance() > 0.42f) Color(0xFF111111) els
 private fun hueDistance(a: Float, b: Float): Float { val d = kotlin.math.abs(a - b) % 360f; return if (d > 180f) 360f - d else d }
 
 private fun lightScheme(p: Color, error: Color): ColorScheme {
-    val bg = White
+    val bg = Color(0xFFF4F4F7) // soft grey page; cards are white (see cardColor)
     return lightColorScheme(
         primary = p, onPrimary = onColor(p),
         primaryContainer = lerp(bg, p, 0.13f), onPrimaryContainer = lerp(p, Black, 0.55f),
         secondaryContainer = lerp(bg, p, 0.28f), onSecondaryContainer = lerp(p, Black, 0.55f),
         background = bg, surface = bg, onBackground = Color(0xFF141416), onSurface = Color(0xFF141416),
-        surfaceVariant = Color(0xFFF1F1F4), onSurfaceVariant = Color(0xFF5D6068),
-        surfaceContainerLowest = bg, surfaceContainerLow = Color(0xFFF8F8FA), surfaceContainer = Color(0xFFF4F4F6),
+        surfaceVariant = Color(0xFFECECF1), onSurfaceVariant = Color(0xFF5D6068),
+        surfaceContainerLowest = White, surfaceContainerLow = Color(0xFFFAFAFC), surfaceContainer = Color(0xFFF0F0F3),
         surfaceContainerHigh = Color(0xFFEEEEF1), surfaceContainerHighest = Color(0xFFE8E8EC),
         error = error, outline = Color(0xFFB9BAC0), outlineVariant = Color(0xFFE2E2E6),
     )

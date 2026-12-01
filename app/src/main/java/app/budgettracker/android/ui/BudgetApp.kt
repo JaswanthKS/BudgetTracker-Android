@@ -3,13 +3,10 @@ package app.budgettracker.android.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -28,6 +25,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.budgettracker.android.BudgetViewModel
@@ -36,17 +35,22 @@ import kotlinx.coroutines.launch
 /** Show a message, optionally with an Undo action. */
 typealias Notify = (message: String, undo: (() -> Unit)?) -> Unit
 
-private enum class Tab(val label: String) { HOME("Home"), INSIGHTS("Insights"), ENTRIES("Entries"), SETTINGS("Settings") }
+private enum class Tab(val label: String, val icon: String) {
+    HOME("Home", Icons24.HOME), ENTRIES("Entries", Icons24.LIST), INSIGHTS("Insights", Icons24.BARS), SETTINGS("Settings", Icons24.SLIDERS)
+}
 
 @Composable
 fun BudgetApp(vm: BudgetViewModel = viewModel()) {
     val user by vm.user.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    remember { ProfilePrefs.load(context) }
     if (user == null) SignInScreen() else MainScaffold(vm)
 }
 
 @Composable
 private fun MainScaffold(vm: BudgetViewModel) {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    var showAdd by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val loaded by vm.loaded.collectAsStateWithLifecycle()
@@ -62,22 +66,23 @@ private fun MainScaffold(vm: BudgetViewModel) {
     }
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = {
+            if (loaded && (tab == Tab.HOME || tab == Tab.ENTRIES)) {
+                FloatingActionButton(
+                    onClick = { showAdd = true },
+                    shape = RoundedCornerShape(20.dp),
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ) { PathIcon(Icons24.PLUS, MaterialTheme.colorScheme.onPrimary, 26.dp, 2.4f) }
+            }
+        },
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = cardColor(), tonalElevation = 0.dp) {
                 Tab.entries.forEach { t ->
                     NavigationBarItem(
                         selected = tab == t,
                         onClick = { tab = t },
-                        icon = {
-                            Icon(
-                                when (t) {
-                                    Tab.HOME -> Icons.Filled.Home
-                                    Tab.INSIGHTS -> Icons.Filled.DateRange
-                                    Tab.ENTRIES -> Icons.Filled.List
-                                    Tab.SETTINGS -> Icons.Filled.Settings
-                                }, contentDescription = null,
-                            )
-                        },
+                        icon = { PathIcon(t.icon, MaterialTheme.colorScheme.onSurface, 24.dp, 1.9f) },
                         label = { Text(t.label) },
                     )
                 }
@@ -88,11 +93,12 @@ private fun MainScaffold(vm: BudgetViewModel) {
             if (!loaded) {
                 CircularProgressIndicator(Modifier.align(Alignment.Center))
             } else when (tab) {
-                Tab.HOME -> HomeScreen(vm, notify)
-                Tab.INSIGHTS -> InsightsScreen(vm)
+                Tab.HOME -> HomeScreen(vm, notify, onSeeAll = { tab = Tab.ENTRIES })
                 Tab.ENTRIES -> EntriesScreen(vm, notify)
+                Tab.INSIGHTS -> InsightsScreen(vm)
                 Tab.SETTINGS -> SettingsScreen(vm, notify)
             }
         }
     }
+    if (showAdd) AddSheet(vm, notify) { showAdd = false }
 }
