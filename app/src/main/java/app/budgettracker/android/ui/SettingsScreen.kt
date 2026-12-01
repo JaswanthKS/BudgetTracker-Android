@@ -540,10 +540,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
             AppCard(Modifier.clickable { page = "profile" }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     val shown = ProfilePrefs.name.ifBlank { user?.displayName?.substringBefore(' ').orEmpty() }
-                    Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-                        Text((shown.firstOrNull() ?: user?.email?.firstOrNull() ?: '?').uppercase(), fontSize = 18.sp,
-                            fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimary)
-                    }
+                    Avatar(user?.photoUrl?.toString(), shown.firstOrNull() ?: user?.email?.firstOrNull() ?: '?')
                     Column(Modifier.weight(1f)) {
                         Text(shown.ifBlank { "Your profile" }, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                         Text(user?.email ?: "Signed in with Google", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)

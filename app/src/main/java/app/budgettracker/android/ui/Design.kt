@@ -1,6 +1,14 @@
 package app.budgettracker.android.ui
 
 import android.content.Context
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -210,4 +218,21 @@ fun EditEntryHost(vm: BudgetViewModel, notify: Notify, editing: Expense?, onClos
             onClose()
         },
     )
+}
+
+/** The Google account photo in a circle, or the first letter of the name while it loads (or if there is none). */
+@Composable
+fun Avatar(photoUrl: String?, letter: Char, size: Dp = 48.dp) {
+    val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, photoUrl) {
+        value = if (photoUrl.isNullOrBlank() || !photoUrl.startsWith("https://")) null else withContext(Dispatchers.IO) {
+            runCatching {
+                java.net.URL(photoUrl).openStream().use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+            }.getOrNull()
+        }
+    }
+    Box(Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+        val b = bitmap
+        if (b != null) Image(b, contentDescription = "Profile photo", Modifier.size(size), contentScale = ContentScale.Crop)
+        else Text(letter.uppercase(), fontSize = (size.value * 0.38f).sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimary)
+    }
 }
