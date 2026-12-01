@@ -1,6 +1,10 @@
 package app.budgettracker.android.ui
 
 import kotlinx.coroutines.tasks.await
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -140,7 +144,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
 
     androidx.compose.animation.AnimatedContent(
         targetState = page,
-        transitionSpec = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)) androidx.compose.animation.togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(90)) },
+        transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(90)) },
         label = "settings page",
     ) { pg ->
     when (pg) {
