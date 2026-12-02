@@ -145,7 +145,7 @@ private fun MainScaffold(vm: BudgetViewModel) {
         SnackbarHost(
             snackbar,
             Modifier.align(Alignment.BottomCenter)
-                .then(if (keyboardUp) Modifier.imePadding().padding(bottom = 12.dp) else Modifier.navigationBarsPadding().padding(bottom = 92.dp)),
+                .then(if (keyboardUp) Modifier.imePadding().padding(bottom = 12.dp) else Modifier.navigationBarsPadding().padding(bottom = if (loaded && (tab == Tab.HOME || tab == Tab.ENTRIES) && nav.expanded) 164.dp else 92.dp)),
         )
 
         val expanded = nav.expanded
