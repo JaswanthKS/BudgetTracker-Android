@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
@@ -147,11 +148,14 @@ private fun MainScaffold(vm: BudgetViewModel) {
         val imeHeight = with(density) { WindowInsets.ime.getBottom(density).toDp() }
         val navHeight = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
         val showFab = loaded && (tab == Tab.HOME || tab == Tab.ENTRIES) && nav.expanded
-        val lift = if (imeHeight > 0.dp) imeHeight + 12.dp else navHeight + if (showFab) 164.dp else 92.dp
+        val keyboardUp = imeHeight > 0.dp
+        val lift = navHeight + if (showFab) 164.dp else 92.dp
         val tint = MaterialTheme.colorScheme.primary
         SnackbarHost(
             snackbar,
-            Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).padding(bottom = lift),
+            // keyboard open: at the top, where it can never end up underneath the keyboard
+            if (keyboardUp) Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = 16.dp).padding(top = 8.dp)
+            else Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).padding(bottom = lift),
         ) { data ->
             // follows the theme: a card-colored bubble with a hint of the accent, accent-colored Undo
             Snackbar(
