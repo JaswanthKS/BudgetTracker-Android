@@ -29,6 +29,7 @@
         </activity>
 
         <receiver android:name=".data.ReminderReceiver" android:exported="false" />
+        <receiver android:name=".data.AlertsReceiver" android:exported="false" />
         <receiver android:name=".data.ReminderBootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

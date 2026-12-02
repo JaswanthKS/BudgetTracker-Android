@@ -3,11 +3,17 @@ package app.budgettracker.android
 import app.budgettracker.android.data.Diagnostics
 import app.budgettracker.android.ui.LockScreen
 import app.budgettracker.android.ui.AppLock
+import app.budgettracker.android.data.Alerts
 import app.budgettracker.android.data.Reminder
 import android.os.SystemClock
 import app.budgettracker.android.data.CurrencyPref
 import android.graphics.Color
+import android.content.Intent
 import android.os.Bundle
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
+import app.budgettracker.android.ui.QuickAdd
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -38,6 +44,19 @@ class MainActivity : FragmentActivity() {
         AppLock.load(this)
         Reminder.load(this)
         Reminder.schedule(this)
+        Alerts.load(this)
+        Alerts.schedule(this)
+        // long-press the app icon for "Add expense"; it opens straight to the add sheet
+        runCatching {
+            val add = ShortcutInfoCompat.Builder(this, "add_expense")
+                .setShortLabel("Add expense")
+                .setLongLabel("Add an expense")
+                .setIcon(IconCompat.createWithResource(this, R.mipmap.ic_launcher))
+                .setIntent(Intent(this, MainActivity::class.java).setAction(QuickAdd.ACTION))
+                .build()
+            ShortcutManagerCompat.setDynamicShortcuts(this, listOf(add))
+        }
+        if (savedInstanceState == null && intent?.action == QuickAdd.ACTION) QuickAdd.pending = true
         enableEdgeToEdge()
         setContent {
             val dark = isDarkAppearance()

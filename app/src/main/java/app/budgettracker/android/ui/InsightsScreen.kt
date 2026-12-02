@@ -46,7 +46,6 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
-private val CATEGORY_OPTIONS = listOf("All categories") + Categories.names
 
 /** "▲ 12%" or "▼ 8%" for [now] against [before]; null when there is nothing to compare with. */
 private fun change(now: Double, before: Double): Pair<String, Boolean>? {
@@ -82,7 +81,8 @@ fun InsightsScreen(vm: BudgetViewModel) {
     var cmpIdx by rememberSaveable { mutableStateOf(0) }
     val anchor = LocalDate.parse(anchorStr)
     val current = period.start(today)
-    val cat = if (catIdx == 0) null else Categories.names[catIdx - 1]
+    val categoryOptions = listOf("All categories") + Categories.names
+    val cat = if (catIdx == 0) null else categoryOptions.getOrNull(catIdx)
     // everything below works on the chosen category only (or all of them)
     val items = remember(allItems, cat) { if (cat == null) allItems else allItems.filter { it.category == cat } }
 
@@ -110,7 +110,7 @@ fun InsightsScreen(vm: BudgetViewModel) {
         Text("Insights", Modifier.padding(start = 4.dp, top = 20.dp), fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Gap(12)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterDropdown("Category", CATEGORY_OPTIONS, catIdx, { catIdx = it }, Modifier.weight(1f))
+            FilterDropdown("Category", categoryOptions, catIdx.coerceIn(0, categoryOptions.lastIndex), { catIdx = it }, Modifier.weight(1f))
             FilterDropdown("Compare with", cmpOptions, cmpIdx, { cmpIdx = it }, Modifier.weight(1f))
         }
         Gap(8)

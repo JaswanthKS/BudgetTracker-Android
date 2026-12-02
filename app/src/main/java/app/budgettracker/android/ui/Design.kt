@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.budgettracker.android.BudgetViewModel
+import app.budgettracker.android.data.Categories
 import app.budgettracker.android.data.Expense
 import app.budgettracker.android.data.money
 
@@ -117,13 +118,19 @@ private val styles = mapOf(
     "Gifts & giving" to CatStyle("M4 10h16v10H4z M3 7h18v3H3z M12 7v13 M12 7c-2-4-5-3-4 0 M12 7c2-4 5-3 4 0", Color(0xFFE0735A)),
 )
 private val otherStyle = CatStyle("M6 12h.01 M12 12h.01 M18 12h.01", Color(0xFF7A8088))
+private const val TAG_ICON = "M4 12V5a1 1 0 0 1 1-1h7l8 8-8 8z M8 8h.01"
 
-fun catColor(category: String): Color = (styles[category] ?: otherStyle).color
+private fun styleOf(category: String): CatStyle =
+    styles[category]
+        ?: Categories.custom.firstOrNull { it.name == category }?.let { CatStyle(TAG_ICON, Color(it.color.toInt())) }
+        ?: otherStyle
+
+fun catColor(category: String): Color = styleOf(category).color
 
 /** A rounded colored square with the category's icon. */
 @Composable
 fun CategoryTile(category: String, size: Dp = 42.dp) {
-    val st = styles[category] ?: otherStyle
+    val st = styleOf(category)
     val ink = if (isDarkAppearance()) lerp(st.color, Color.White, 0.25f) else lerp(st.color, Color.Black, 0.2f)
     Box(
         Modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(st.color.copy(alpha = 0.16f)),

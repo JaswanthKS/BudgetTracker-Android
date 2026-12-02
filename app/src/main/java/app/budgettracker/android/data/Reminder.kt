@@ -112,5 +112,7 @@ class ReminderBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Reminder.load(context)
         Reminder.schedule(context)
+        Alerts.load(context)
+        Alerts.schedule(context)
     }
 }

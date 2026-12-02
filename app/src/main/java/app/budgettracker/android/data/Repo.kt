@@ -123,6 +123,10 @@ class Repo(uid: String) {
         settingsDoc.set(mapOf("limits" to mapOf(category to v)), SetOptions.merge()).reportFailure("save settings")
     }
 
+    fun setCustomCategories(list: List<CustomCategory>) {
+        settingsDoc.set(mapOf("customCategories" to list.map { it.toMap() }), SetOptions.merge()).reportFailure("save settings")
+    }
+
     fun setGoals(list: List<Goal>) {
         settingsDoc.set(mapOf("goals" to list.map { it.toMap() }), SetOptions.merge()).reportFailure("save settings")
     }

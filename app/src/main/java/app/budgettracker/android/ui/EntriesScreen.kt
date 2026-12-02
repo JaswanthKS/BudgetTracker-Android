@@ -41,7 +41,6 @@ import java.time.LocalDate
 
 private val PERIODS = listOf("This month", "Last month", "This year", "Last year", "All time")
 private val SORTS = listOf("Newest", "Oldest", "Largest")
-private val CATEGORY_OPTIONS = listOf("All categories") + Categories.names
 
 /** One block of the list: a heading (day or "Largest first") and its entries. */
 private class Section(val key: String, val title: String, val total: Double, val list: List<Expense>)
@@ -58,8 +57,9 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
     var editing by remember { mutableStateOf<Expense?>(null) }
     val today = rememberToday()
 
+    val categoryOptions = listOf("All categories") + Categories.names
     val q = query.trim().lowercase()
-    val shown = remember(items, q, periodIdx, catIdx, today) {
+    val shown = remember(items, q, periodIdx, catIdx, today, categoryOptions) {
         val (from, until) = when (periodIdx) {
             0 -> today.withDayOfMonth(1) to today.plusDays(1)
             1 -> today.withDayOfMonth(1).minusMonths(1) to today.withDayOfMonth(1)
@@ -68,7 +68,7 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
             else -> LocalDate.of(2000, 1, 1) to LocalDate.of(2100, 1, 1)
         }
         val a = from.toString(); val z = until.toString()
-        val cat = if (catIdx == 0) null else Categories.names[catIdx - 1]
+        val cat = if (catIdx == 0) null else categoryOptions.getOrNull(catIdx)
         items.filter {
             it.date >= a && it.date < z && (cat == null || it.category == cat) &&
                 (q.isEmpty() || "${it.name} ${it.category}".lowercase().contains(q))
@@ -96,7 +96,7 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
         )
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterDropdown("Period", PERIODS, periodIdx, { periodIdx = it }, Modifier.weight(1.2f))
-            FilterDropdown("Category", CATEGORY_OPTIONS, catIdx, { catIdx = it }, Modifier.weight(1.3f))
+            FilterDropdown("Category", categoryOptions, catIdx.coerceIn(0, categoryOptions.lastIndex), { catIdx = it }, Modifier.weight(1.3f))
             FilterDropdown("Sort", SORTS, sortIdx, { sortIdx = it }, Modifier.weight(0.95f))
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.Bottom) {
