@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -186,11 +187,11 @@ fun BarChart(bars: List<Bar>, selected: LocalDate, onSelect: (LocalDate) -> Unit
     val off = MaterialTheme.colorScheme.secondaryContainer
     Column {
         Row(
-            Modifier.fillMaxWidth().height(190.dp),
+            Modifier.fillMaxWidth().height(160.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
-            bars.forEach { b ->
+            bars.forEachIndexed { idx, b ->
                 val isSel = b.key == selected
                 Column(
                     Modifier.weight(1f).fillMaxHeight().clickable { onSelect(b.key) },
@@ -198,17 +199,18 @@ fun BarChart(bars: List<Bar>, selected: LocalDate, onSelect: (LocalDate) -> Unit
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     if (isSel && b.value > 0)
-                        Text(valueLabel(b.value), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        Text(valueLabel(b.value), Modifier.wrapContentWidth(if (idx == bars.lastIndex) Alignment.End else Alignment.CenterHorizontally, unbounded = true),
+                            fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                             overflow = TextOverflow.Visible, softWrap = false)
                     Box(
                         Modifier.fillMaxWidth()
                             .fillMaxHeight((b.value / max * 0.82).toFloat().coerceAtLeast(0.012f))
-                            .background(if (isSel) on else off, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
+                            .background(if (isSel) on else if (b.value <= 0) off.copy(alpha = 0.35f) else off, RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)),
                     )
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.onSurface))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             bars.forEachIndexed { i, b ->
                 val isSel = b.key == selected

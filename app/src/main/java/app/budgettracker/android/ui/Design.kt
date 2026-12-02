@@ -134,7 +134,7 @@ fun CategoryTile(category: String, size: Dp = 42.dp) {
 @Composable
 fun cardColor(): Color {
     // on a sky theme cards are frosted glass over the gradient
-    Appearance.sky?.let { return Color.White.copy(alpha = if (it.dark) 0.10f else 0.55f) }
+    Appearance.sky?.let { return Color.White.copy(alpha = if (it.dark) 0.14f else 0.60f) }
     return if (isDarkAppearance()) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
 }
 
@@ -152,7 +152,7 @@ fun SkyBackdrop(sky: Sky, modifier: Modifier = Modifier) {
         drawRect(sky.page)
         if (sky.stars) {
             val rnd = java.util.Random(7L)
-            repeat(70) {
+            repeat(48) {
                 val x = rnd.nextFloat() * size.width
                 val y = rnd.nextFloat() * size.height
                 val r = (0.6f + rnd.nextFloat() * 1.4f) * density
@@ -188,15 +188,13 @@ fun FilterDropdown(label: String, options: List<String>, selected: Int, onPick: 
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(cardColor())
-                .clickable { open = true }.padding(horizontal = 14.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(50)).background(cardColor())
+                .clickable { open = true }.padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(options[selected], fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Text("▾", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // the label is only a hint now: the current choice speaks for itself
+            Text(options[selected], Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("▾", Modifier.padding(start = 6.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEachIndexed { i, o -> DropdownMenuItem(text = { Text(o) }, onClick = { open = false; onPick(i) }) }
@@ -208,7 +206,7 @@ fun FilterDropdown(label: String, options: List<String>, selected: Int, onPick: 
 @Composable
 fun ExpenseRow(e: Expense, meta: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
-        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         CategoryTile(e.category)
