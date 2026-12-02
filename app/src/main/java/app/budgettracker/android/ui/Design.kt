@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -148,18 +149,24 @@ fun sheetColor(): Color {
 /** The page behind every screen: the sky's gradient, plus faint stars on the night skies. */
 @Composable
 fun SkyBackdrop(sky: Sky, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        drawRect(sky.page)
-        if (sky.stars) {
-            val rnd = java.util.Random(7L)
-            repeat(48) {
-                val x = rnd.nextFloat() * size.width
-                val y = rnd.nextFloat() * size.height
-                val r = (0.6f + rnd.nextFloat() * 1.4f) * density
-                drawCircle(Color.White.copy(alpha = 0.25f + rnd.nextFloat() * 0.55f), r, Offset(x, y))
+    Box(
+        modifier.drawWithCache {
+            val brush = sky.page
+            val stars = if (!sky.stars) emptyList() else {
+                val rnd = java.util.Random(7L)
+                List(48) {
+                    val x = rnd.nextFloat() * size.width
+                    val y = rnd.nextFloat() * size.height
+                    val r = (0.6f + rnd.nextFloat() * 1.4f) * density
+                    Triple(Offset(x, y), r, 0.25f + rnd.nextFloat() * 0.55f)
+                }
             }
-        }
-    }
+            onDrawBehind {
+                drawRect(brush)
+                stars.forEach { (c, r, a) -> drawCircle(Color.White.copy(alpha = a), r, c) }
+            }
+        },
+    )
 }
 
 @Composable
