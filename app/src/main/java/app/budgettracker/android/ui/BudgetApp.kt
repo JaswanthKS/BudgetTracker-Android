@@ -7,6 +7,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -47,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -136,7 +140,13 @@ private fun MainScaffold(vm: BudgetViewModel) {
         }
 
         // messages sit above the floating bar
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 92.dp))
+        // with the keyboard open the message rides just above it, otherwise it sits above the floating bar
+        val keyboardUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        SnackbarHost(
+            snackbar,
+            Modifier.align(Alignment.BottomCenter)
+                .then(if (keyboardUp) Modifier.imePadding().padding(bottom = 12.dp) else Modifier.navigationBarsPadding().padding(bottom = 92.dp)),
+        )
 
         val expanded = nav.expanded
         val fabBottom by animateDpAsState(if (expanded) 92.dp else 20.dp, label = "fab")
