@@ -673,24 +673,34 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
                     })
                 }
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                var pendingAlert by remember { mutableStateOf("") }
                 val alertsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-                    if (ok) Alerts.set(context, true)
+                    if (ok) { if (pendingAlert == "bills") Alerts.setBills(context, true) else Alerts.setLimits(context, true) }
                     else notify("Notifications are turned off for Budget Tracker in your phone's settings", null)
+                }
+                fun turnAlert(kind: String, on: Boolean) {
+                    val needsPermission = android.os.Build.VERSION.SDK_INT >= 33 &&
+                        androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) !=
+                        android.content.pm.PackageManager.PERMISSION_GRANTED
+                    if (on && needsPermission) { pendingAlert = kind; alertsLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+                    else if (kind == "bills") Alerts.setBills(context, on) else Alerts.setLimits(context, on)
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Bill and limit alerts", fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        Text(if (Alerts.enabled) "A morning heads-up when a bill is due or a limit is close" else "Off", fontSize = 13.sp,
+                        Text("Bill alerts", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text(if (Alerts.bills) "A morning heads-up when a bill is due today or tomorrow" else "Off", fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    androidx.compose.material3.Switch(checked = Alerts.enabled, onCheckedChange = { on ->
-                        val needsPermission = android.os.Build.VERSION.SDK_INT >= 33 &&
-                            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) !=
-                            android.content.pm.PackageManager.PERMISSION_GRANTED
-                        if (!on) Alerts.set(context, false)
-                        else if (needsPermission) alertsLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                        else Alerts.set(context, true)
-                    })
+                    androidx.compose.material3.Switch(checked = Alerts.bills, onCheckedChange = { turnAlert("bills", it) })
+                }
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Limit alerts", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text(if (Alerts.limits) "A morning heads-up when a category reaches 80% or 100% of its limit" else "Off", fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    androidx.compose.material3.Switch(checked = Alerts.limits, onCheckedChange = { turnAlert("limits", it) })
                 }
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {

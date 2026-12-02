@@ -402,6 +402,14 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 _settings.value = _settings.value.copy(learn = _settings.value.learn + (k to c))
                 repo?.learn(k, c)
             }
+            // your own categories first, so limits and entries that use them find them
+            s.customCategories.forEach { addCustomCategory(it.name, it.color) }
+            s.limits.filterKeys { it !in _settings.value.limits }.forEach { (cat, amount) -> setLimit(cat, amount) }
+            val newBills = s.recurring.filter { r -> cur.recurring.none { it.id == r.id } }
+            if (newBills.isNotEmpty()) setRecurring(_settings.value.recurring + newBills)
+            val newGoals = s.goals.filter { g -> cur.goals.none { it.id == g.id } }
+            if (newGoals.isNotEmpty()) setGoals(_settings.value.goals + newGoals)
+            if (cur.currency.isEmpty() && s.currency.isNotEmpty()) setCurrency(s.currency)
         }
         val have = (_items.value + _income.value).map { it.id }.toSet()
         val add = d.items.filterNot { it.id in have }

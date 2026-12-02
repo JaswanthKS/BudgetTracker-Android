@@ -20,7 +20,12 @@ fun encodeBackup(data: BudgetData): String {
         .put("settings", JSONObject()
             .put("budget", s.budget)
             .put("presets", JSONArray(s.presets.map { JSONObject().put("n", it.name).put("a", it.amount) }))
-            .put("learn", JSONObject(s.learn)))
+            .put("learn", JSONObject(s.learn))
+            .put("limits", JSONObject(s.limits))
+            .put("recurring", JSONArray(s.recurring.map { JSONObject(it.toMap()) }))
+            .put("goals", JSONArray(s.goals.map { JSONObject(it.toMap()) }))
+            .put("currency", s.currency)
+            .put("customCategories", JSONArray(s.customCategories.map { JSONObject(it.toMap()) })))
         .toString(1)
 }
 
