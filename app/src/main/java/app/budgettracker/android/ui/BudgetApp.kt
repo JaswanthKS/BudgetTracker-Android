@@ -74,6 +74,12 @@ private class NavState {
 }
 
 /** Show a message, optionally with an Undo action. */
+/** Set when the app is opened from the "Add expense" shortcut; the home screen then opens the add sheet. */
+object QuickAdd {
+    const val ACTION = "app.budgettracker.android.ACTION_ADD"
+    var pending by mutableStateOf(false)
+}
+
 typealias Notify = (message: String, undo: (() -> Unit)?) -> Unit
 
 private enum class Tab(val label: String, val icon: String) {
@@ -98,6 +104,7 @@ private fun MainScaffold(vm: BudgetViewModel) {
     val today = rememberToday()
     // add any recurring bills that came due (on open, and again when the date rolls over)
     LaunchedEffect(loaded, today) { if (loaded) vm.applyRecurring(today) }
+    LaunchedEffect(QuickAdd.pending, loaded) { if (QuickAdd.pending && loaded) { showAdd = true; QuickAdd.pending = false } }
     val notify: Notify = { msg, undo ->
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
