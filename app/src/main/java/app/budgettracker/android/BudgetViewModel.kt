@@ -10,6 +10,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.ListenerRegistration
+import app.budgettracker.android.data.Alerts
 import app.budgettracker.android.data.Auth
 import app.budgettracker.android.data.BudgetData
 import app.budgettracker.android.data.Categories
@@ -87,6 +88,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                         s.presets.map { WidgetStore.Button(it.name, it.amount, Categories.of(it.name, s.learn)) },
                     )
                     runCatching { BudgetWidget().updateAll(getApplication<Application>()) }
+                    if (ready) runCatching { Alerts.saveSnapshot(getApplication<Application>(), s, items) }
                 }
         }
     }

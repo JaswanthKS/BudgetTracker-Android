@@ -3,6 +3,7 @@ package app.budgettracker.android
 import app.budgettracker.android.data.Diagnostics
 import app.budgettracker.android.ui.LockScreen
 import app.budgettracker.android.ui.AppLock
+import app.budgettracker.android.data.Alerts
 import app.budgettracker.android.data.Reminder
 import android.os.SystemClock
 import app.budgettracker.android.data.CurrencyPref
@@ -38,6 +39,8 @@ class MainActivity : FragmentActivity() {
         AppLock.load(this)
         Reminder.load(this)
         Reminder.schedule(this)
+        Alerts.load(this)
+        Alerts.schedule(this)
         enableEdgeToEdge()
         setContent {
             val dark = isDarkAppearance()
