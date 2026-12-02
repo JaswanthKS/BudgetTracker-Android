@@ -267,15 +267,23 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
         Text("A monthly cap for a category. Home shows how much is left, and you're warned at 80% and when you go over.",
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Gap(8)
+        var limitCat by remember { mutableStateOf(Categories.names.first()) }
+        var limitAmount by remember { mutableStateOf("") }
+        if (settings.limits.isNotEmpty())
+            Text("Tap a limit to change it.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         settings.limits.entries.sortedBy { it.key }.forEach { (cat, lim) ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
+                    limitCat = cat
+                    limitAmount = if (lim % 1.0 == 0.0) lim.toLong().toString() else lim.toString()
+                },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(cat, Modifier.weight(1f))
                 Text("${money(lim)}/month", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = { vm.setLimit(cat, 0.0); notify("Limit removed for $cat", null) }) { Text("Remove") }
             }
         }
-        var limitCat by remember { mutableStateOf(Categories.names.first()) }
-        var limitAmount by remember { mutableStateOf("") }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             DropdownField(limitCat, Categories.names, { limitCat = Categories.names[it] }, Modifier.weight(1f))
             OutlinedTextField(

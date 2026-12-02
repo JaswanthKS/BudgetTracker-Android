@@ -133,7 +133,7 @@ private fun MainScaffold(vm: BudgetViewModel) {
                     label = "tab",
                 ) { t ->
                     when (t) {
-                        Tab.HOME -> HomeScreen(vm, notify, onSeeAll = { tab = Tab.ENTRIES })
+                        Tab.HOME -> HomeScreen(vm, notify, onSeeAll = { tab = Tab.ENTRIES }, onOpenProfile = { tab = Tab.SETTINGS })
                         Tab.ENTRIES -> EntriesScreen(vm, notify)
                         Tab.INSIGHTS -> InsightsScreen(vm)
                         Tab.SETTINGS -> SettingsScreen(vm, notify)

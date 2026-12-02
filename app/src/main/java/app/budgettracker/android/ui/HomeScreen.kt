@@ -80,7 +80,7 @@ private fun deltaText(f: Figure): Pair<String, Boolean>? {
 }
 
 @Composable
-fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit) {
+fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpenProfile: () -> Unit = {}) {
     val items by vm.items.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val syncError by vm.syncError.collectAsStateWithLifecycle()
@@ -102,7 +102,9 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit) {
                 Text(greeting() + if (name.isNotBlank()) ", $name" else "", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Your spending", fontSize = 26.sp, fontWeight = FontWeight.Bold)
             }
-            Avatar(user?.photoUrl?.toString(), name.firstOrNull() ?: user?.email?.firstOrNull() ?: '?', 40.dp)
+            Box(Modifier.clip(CircleShape).clickable(onClick = onOpenProfile)) {
+                Avatar(user?.photoUrl?.toString(), name.firstOrNull() ?: user?.email?.firstOrNull() ?: '?', 40.dp)
+            }
         }
         syncError?.let { Text("Sync problem: $it", color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
         Gap(16)
@@ -166,9 +168,9 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit) {
                         Text(moneyShort(f.value), fontSize = 19.sp, fontWeight = FontWeight.SemiBold, style = Tnum, maxLines = 1)
                         // only say "up/down" when there is something to compare and something spent
                         val d = if (f.value < 0.005) null else deltaText(f)
-                        Text(
-                            d?.first ?: " ", fontSize = 12.sp, maxLines = 1, fontWeight = FontWeight.Medium,
-                            color = if (d == null || d.first == "same") MaterialTheme.colorScheme.onSurfaceVariant
+                        if (d != null) Text(
+                            d.first, fontSize = 12.sp, maxLines = 1, fontWeight = FontWeight.Medium,
+                            color = if (d.first == "same") MaterialTheme.colorScheme.onSurfaceVariant
                             else if (d.second) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                         )
                     }
