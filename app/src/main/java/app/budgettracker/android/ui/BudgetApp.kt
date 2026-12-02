@@ -9,8 +9,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
@@ -35,6 +36,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -49,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -139,14 +142,31 @@ private fun MainScaffold(vm: BudgetViewModel) {
             }
         }
 
-        // messages sit above the floating bar
-        // with the keyboard open the message rides just above it, otherwise it sits above the floating bar
-        val keyboardUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        // Messages: just above the keyboard when it is open, otherwise above the floating bar (and the + button).
+        // The keyboard height is measured and applied directly so nothing can end up underneath it.
+        val density = LocalDensity.current
+        val imeHeight = with(density) { WindowInsets.ime.getBottom(density).toDp() }
+        val navHeight = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
+        val showFab = loaded && (tab == Tab.HOME || tab == Tab.ENTRIES) && nav.expanded
+        val keyboardUp = imeHeight > 0.dp
+        val lift = navHeight + if (showFab) 164.dp else 92.dp
+        val tint = MaterialTheme.colorScheme.primary
         SnackbarHost(
             snackbar,
-            Modifier.align(Alignment.BottomCenter)
-                .then(if (keyboardUp) Modifier.imePadding().padding(bottom = 12.dp) else Modifier.navigationBarsPadding().padding(bottom = if (loaded && (tab == Tab.HOME || tab == Tab.ENTRIES) && nav.expanded) 164.dp else 92.dp)),
-        )
+            // keyboard open: at the top, where it can never end up underneath the keyboard
+            if (keyboardUp) Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = 16.dp).padding(top = 8.dp)
+            else Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).padding(bottom = lift),
+        ) { data ->
+            // follows the theme: a card-colored bubble with a hint of the accent, accent-colored Undo
+            Snackbar(
+                data,
+                shape = RoundedCornerShape(18.dp),
+                containerColor = lerp(sheetColor(), tint, 0.18f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                actionColor = tint,
+                dismissActionContentColor = MaterialTheme.colorScheme.onSurface,
+            )
+        }
 
         val expanded = nav.expanded
         val fabBottom by animateDpAsState(if (expanded) 92.dp else 20.dp, label = "fab")
