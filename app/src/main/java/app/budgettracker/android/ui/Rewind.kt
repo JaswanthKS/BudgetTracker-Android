@@ -41,7 +41,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -198,8 +197,11 @@ fun RewindDialog(items: List<Expense>, onClose: () -> Unit) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Column(
                     Modifier.fillMaxWidth()
-                        .drawWithContent { layer.record { this@drawWithContent.drawContent() }; drawLayer(layer) }
-                        .background(bg)
+                        // the shared image gets its own background; on screen the page's single gradient shows through
+                        .drawWithContent {
+                            layer.record { drawRect(bg); this@drawWithContent.drawContent() }
+                            this@drawWithContent.drawContent()
+                        }
                         .padding(horizontal = 20.dp, vertical = 16.dp),
                 ) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
