@@ -95,9 +95,9 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
             leadingIcon = { PathIcon(Icons24.SEARCH, MaterialTheme.colorScheme.onSurfaceVariant, 18.dp, 2f) },
         )
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterDropdown("Period", PERIODS, periodIdx, { periodIdx = it }, Modifier.weight(1f))
-            FilterDropdown("Category", CATEGORY_OPTIONS, catIdx, { catIdx = it }, Modifier.weight(1.2f))
-            FilterDropdown("Sort", SORTS, sortIdx, { sortIdx = it }, Modifier.weight(0.9f))
+            FilterDropdown("Period", PERIODS, periodIdx, { periodIdx = it }, Modifier.weight(1.2f))
+            FilterDropdown("Category", CATEGORY_OPTIONS, catIdx, { catIdx = it }, Modifier.weight(1.3f))
+            FilterDropdown("Sort", SORTS, sortIdx, { sortIdx = it }, Modifier.weight(0.95f))
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.Bottom) {
             Text("${shown.size} entr${if (shown.size == 1) "y" else "ies"}", Modifier.weight(1f), fontSize = 14.sp,
