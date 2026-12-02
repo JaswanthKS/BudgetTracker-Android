@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -99,7 +100,7 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(greeting() + if (name.isNotBlank()) ", $name" else "", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Your spending", fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                Text("Your spending", fontSize = 26.sp, fontWeight = FontWeight.Bold)
             }
             Avatar(user?.photoUrl?.toString(), name.firstOrNull() ?: user?.email?.firstOrNull() ?: '?', 40.dp)
         }
@@ -156,17 +157,21 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit) {
 
         // ---------- today / week / year ----------
         Gap(12)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            listOf(figs[0], figs[1], figs[3]).forEach { f ->
-                AppCard(Modifier.weight(1f), padding = 14.dp) {
-                    Text(f.label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                    Text(moneyShort(f.value), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, style = Tnum, maxLines = 1)
-                    val d = deltaText(f)
-                    Text(
-                        d?.first ?: "–", fontSize = 12.sp, maxLines = 1,
-                        color = if (d == null || d.first == "same") MaterialTheme.colorScheme.onSurfaceVariant
-                        else if (d.second) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                    )
+        AppCard(padding = 16.dp) {
+            Row {
+                listOf(figs[0], figs[1], figs[3]).forEachIndexed { i, f ->
+                    if (i > 0) Box(Modifier.padding(horizontal = 12.dp).width(1.dp).height(52.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                    Column(Modifier.weight(1f)) {
+                        Text(f.label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        Text(moneyShort(f.value), fontSize = 19.sp, fontWeight = FontWeight.SemiBold, style = Tnum, maxLines = 1)
+                        // only say "up/down" when there is something to compare and something spent
+                        val d = if (f.value < 0.005) null else deltaText(f)
+                        Text(
+                            d?.first ?: " ", fontSize = 12.sp, maxLines = 1, fontWeight = FontWeight.Medium,
+                            color = if (d == null || d.first == "same") MaterialTheme.colorScheme.onSurfaceVariant
+                            else if (d.second) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
         }
