@@ -1,6 +1,23 @@
 package app.budgettracker.android.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -12,8 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -36,6 +51,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.budgettracker.android.BudgetViewModel
 import kotlinx.coroutines.launch
+
+/** Whether the floating bar is open, driven by the scroll direction of whatever page is showing. */
+private class NavState {
+    var expanded by mutableStateOf(true)
+    private var acc = 0f
+    fun onScroll(dy: Float) {
+        if (dy == 0f) return
+        if ((acc > 0 && dy < 0) || (acc < 0 && dy > 0)) acc = 0f
+        acc += dy
+        if (acc < -90f && expanded) { expanded = false; acc = 0f }
+        else if (acc > 50f && !expanded) { expanded = true; acc = 0f }
+    }
+}
 
 /** Show a message, optionally with an Undo action. */
 typealias Notify = (message: String, undo: (() -> Unit)?) -> Unit
@@ -70,52 +98,90 @@ private fun MainScaffold(vm: BudgetViewModel) {
         }
     }
     val sky = Appearance.sky
-    Box(Modifier.fillMaxSize()) {
-    if (sky != null) SkyBackdrop(sky, Modifier.fillMaxSize())
-    Scaffold(
-        containerColor = if (sky != null) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background,
-        contentColor = MaterialTheme.colorScheme.onBackground,
-        snackbarHost = { SnackbarHost(snackbar) },
-        floatingActionButton = {
-            if (loaded && (tab == Tab.HOME || tab == Tab.ENTRIES)) {
-                FloatingActionButton(
-                    onClick = { showAdd = true },
-                    shape = RoundedCornerShape(20.dp),
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ) { PathIcon(Icons24.PLUS, MaterialTheme.colorScheme.onPrimary, 26.dp, 2.4f) }
-            }
-        },
-        bottomBar = {
-            NavigationBar(containerColor = cardColor(), tonalElevation = 0.dp) {
-                Tab.entries.forEach { t ->
-                    NavigationBarItem(
-                        selected = tab == t,
-                        onClick = { tab = t },
-                        icon = { PathIcon(t.icon, MaterialTheme.colorScheme.onSurface, 24.dp, 1.9f) },
-                        label = { Text(t.label) },
-                    )
-                }
-            }
-        },
-    ) { pad ->
-        Box(Modifier.padding(pad).fillMaxSize()) {
-            if (!loaded) {
-                CircularProgressIndicator(Modifier.align(Alignment.Center))
-            } else AnimatedContent(
-                targetState = tab,
-                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(100)) },
-                label = "tab",
-            ) { t ->
-                when (t) {
-                    Tab.HOME -> HomeScreen(vm, notify, onSeeAll = { tab = Tab.ENTRIES })
-                    Tab.ENTRIES -> EntriesScreen(vm, notify)
-                    Tab.INSIGHTS -> InsightsScreen(vm)
-                    Tab.SETTINGS -> SettingsScreen(vm, notify)
-                }
+    // the bar folds into a single button while you scroll down, and opens again as you scroll up
+    val nav = remember { NavState() }
+    val scrollWatcher = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                nav.onScroll(available.y)
+                return Offset.Zero
             }
         }
     }
+    LaunchedEffect(tab) { nav.expanded = true }
+    Box(Modifier.fillMaxSize()) {
+        if (sky != null) SkyBackdrop(sky, Modifier.fillMaxSize())
+        Scaffold(
+            containerColor = if (sky != null) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onBackground,
+        ) { pad ->
+            Box(Modifier.padding(pad).fillMaxSize().nestedScroll(scrollWatcher)) {
+                if (!loaded) {
+                    CircularProgressIndicator(Modifier.align(Alignment.Center))
+                } else AnimatedContent(
+                    targetState = tab,
+                    transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(100)) },
+                    label = "tab",
+                ) { t ->
+                    when (t) {
+                        Tab.HOME -> HomeScreen(vm, notify, onSeeAll = { tab = Tab.ENTRIES })
+                        Tab.ENTRIES -> EntriesScreen(vm, notify)
+                        Tab.INSIGHTS -> InsightsScreen(vm)
+                        Tab.SETTINGS -> SettingsScreen(vm, notify)
+                    }
+                }
+            }
+        }
+
+        // messages sit above the floating bar
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 92.dp))
+
+        val expanded = nav.expanded
+        val fabBottom by animateDpAsState(if (expanded) 92.dp else 20.dp, label = "fab")
+        if (loaded && (tab == Tab.HOME || tab == Tab.ENTRIES)) {
+            FloatingActionButton(
+                onClick = { showAdd = true },
+                shape = RoundedCornerShape(20.dp),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = fabBottom),
+            ) { PathIcon(Icons24.PLUS, MaterialTheme.colorScheme.onPrimary, 26.dp, 2.4f) }
+        }
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
+            AnimatedContent(
+                targetState = expanded,
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                label = "nav",
+            ) { open ->
+                val bar = sheetColor()
+                if (open) {
+                    Row(
+                        Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(36.dp)).clip(RoundedCornerShape(36.dp)).background(bar).padding(6.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Tab.entries.forEach { t ->
+                            val sel = t == tab
+                            val fg = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                            Column(
+                                Modifier.weight(1f).clip(RoundedCornerShape(28.dp))
+                                    .background(if (sel) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
+                                    .clickable { tab = t }.padding(vertical = 9.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                PathIcon(t.icon, fg, 24.dp, 1.9f)
+                                Text(t.label, fontSize = 11.sp, color = fg, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium)
+                            }
+                        }
+                    }
+                } else {
+                    Box(
+                        Modifier.size(58.dp).shadow(10.dp, CircleShape).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
+                            .clickable { nav.expanded = true },
+                        contentAlignment = Alignment.Center,
+                    ) { PathIcon(tab.icon, MaterialTheme.colorScheme.onPrimary, 24.dp, 1.9f) }
+                }
+            }
+        }
     }
     if (showAdd) AddSheet(vm, notify) { showAdd = false }
 }
