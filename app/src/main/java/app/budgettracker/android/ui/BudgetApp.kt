@@ -103,8 +103,9 @@ private fun MainScaffold(vm: BudgetViewModel) {
     val nav = remember { NavState() }
     val scrollWatcher = remember {
         object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                nav.onScroll(available.y)
+            // only react to scrolling that really moved the page, so a swipe on a short page does nothing
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                nav.onScroll(consumed.y)
                 return Offset.Zero
             }
         }
