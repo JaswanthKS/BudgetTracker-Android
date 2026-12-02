@@ -74,6 +74,7 @@ private fun MainScaffold(vm: BudgetViewModel) {
     if (sky != null) SkyBackdrop(sky, Modifier.fillMaxSize())
     Scaffold(
         containerColor = if (sky != null) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (loaded && (tab == Tab.HOME || tab == Tab.ENTRIES)) {
