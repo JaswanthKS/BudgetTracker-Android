@@ -38,7 +38,7 @@ object Categories {
     var custom: List<CustomCategory> by mutableStateOf(emptyList())
         private set
 
-    fun setCustom(list: List<CustomCategory>) { custom = list }
+    fun replaceCustom(list: List<CustomCategory>) { custom = list }
 
     /** Built-in categories, then the person's own, then Other last. */
     val names: List<String> get() = rules.map { it.first } + custom.map { it.name } + OTHER
