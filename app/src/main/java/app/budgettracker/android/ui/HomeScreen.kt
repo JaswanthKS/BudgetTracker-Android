@@ -94,6 +94,7 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
     val user by vm.user.collectAsStateWithLifecycle()
     var showIncomeDialog by remember { mutableStateOf(false) }
     var showProfile by remember { mutableStateOf(false) }
+    var showRewind by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var goalToFund by remember { mutableStateOf<Goal?>(null) }
@@ -337,6 +338,20 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
             }
         }
 
+        // ---------- rewind ----------
+        if (items.isNotEmpty()) {
+            Gap(12)
+            AppCard(Modifier.clip(RoundedCornerShape(22.dp)).clickable { showRewind = true }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        BlockTitle("Rewind")
+                        Text("Your month in numbers. Share it as an image.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("Open ›", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+
         // ---------- last month recap (first week of the month) ----------
         if (today.dayOfMonth <= 7) {
             val ms = today.withDayOfMonth(1)
@@ -397,6 +412,8 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
     }
 
     EditEntryHost(vm, notify, editing) { editing = null }
+
+    if (showRewind) RewindDialog(items) { showRewind = false }
 
     if (showProfile) AlertDialog(
         onDismissRequest = { showProfile = false },
