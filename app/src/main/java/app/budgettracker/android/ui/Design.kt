@@ -131,9 +131,13 @@ fun catColor(category: String): Color = styleOf(category).color
 @Composable
 fun CategoryTile(category: String, size: Dp = 42.dp) {
     val st = styleOf(category)
-    val ink = if (isDarkAppearance()) lerp(st.color, Color.White, 0.25f) else lerp(st.color, Color.Black, 0.2f)
+    val onSky = Appearance.sky != null
+    // on a sky the tile is a light chip with the category color as the icon, so it reads on any blue
+    val ink = if (onSky) lerp(st.color, Color.Black, 0.15f)
+        else if (isDarkAppearance()) lerp(st.color, Color.White, 0.25f) else lerp(st.color, Color.Black, 0.2f)
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(st.color.copy(alpha = 0.16f)),
+        Modifier.size(size).clip(RoundedCornerShape(size * 0.3f))
+            .background(if (onSky) Color.White.copy(alpha = 0.9f) else st.color.copy(alpha = 0.16f)),
         contentAlignment = Alignment.Center,
     ) { PathIcon(st.path, ink, size * 0.52f) }
 }

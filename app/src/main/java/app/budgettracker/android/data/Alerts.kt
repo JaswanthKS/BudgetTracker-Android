@@ -34,19 +34,36 @@ object Alerts {
     private const val CHANNEL = "budget_alerts"
     private const val HOUR = 9
 
-    var enabled by mutableStateOf(false)
+    /** Heads-up when a bill is due today or tomorrow. */
+    var bills by mutableStateOf(false)
         private set
 
+    /** Heads-up when a category reaches 80% or 100% of its limit. */
+    var limits by mutableStateOf(false)
+        private set
+
+    val enabled: Boolean get() = bills || limits
+
     fun load(context: Context) {
-        enabled = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("on", false)
+        val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val old = p.getBoolean("on", false) // earlier builds had one switch for both
+        bills = p.getBoolean("bills_on", old)
+        limits = p.getBoolean("limits_on", old)
     }
 
-    fun set(context: Context, on: Boolean) {
-        val c = context.applicationContext
-        enabled = on
-        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("on", on).apply()
-        if (on) schedule(c) else cancel(c)
+    fun setBills(context: Context, on: Boolean) {
+        bills = on
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("bills_on", on).apply()
+        refresh(context.applicationContext)
     }
+
+    fun setLimits(context: Context, on: Boolean) {
+        limits = on
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("limits_on", on).apply()
+        refresh(context.applicationContext)
+    }
+
+    private fun refresh(c: Context) { if (enabled) schedule(c) else cancel(c) }
 
     private fun pending(context: Context): PendingIntent = PendingIntent.getBroadcast(
         context, 3, Intent(context, AlertsReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -88,7 +105,7 @@ object Alerts {
         if (sent.size > 200) sent.clear()
         val lines = mutableListOf<String>()
 
-        runCatching {
+        if (this.bills) runCatching {
             val bills = JSONArray(p.getString("bills", "[]"))
             for (i in 0 until bills.length()) {
                 val o = bills.getJSONObject(i)
@@ -101,7 +118,7 @@ object Alerts {
                 }
             }
         }
-        if (p.getString("month", null) == today.toString().take(7)) runCatching {
+        if (this.limits && p.getString("month", null) == today.toString().take(7)) runCatching {
             val limits = JSONArray(p.getString("limits", "[]"))
             for (i in 0 until limits.length()) {
                 val o = limits.getJSONObject(i)

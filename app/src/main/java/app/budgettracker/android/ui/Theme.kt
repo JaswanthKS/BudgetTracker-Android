@@ -172,7 +172,9 @@ private fun darkScheme(p: Color, black: Boolean, error: Color, bgOverride: Color
         primaryContainer = lerp(bg, p, if (black) 0.20f else 0.24f), onPrimaryContainer = White,
         secondaryContainer = lerp(bg, p, 0.35f), onSecondaryContainer = White,
         background = bg, surface = bg, onBackground = Color(0xFFEDEDF0), onSurface = Color(0xFFEDEDF0),
-        surfaceVariant = up(0.07f), onSurfaceVariant = Color(0xFFA2A3AB),
+        surfaceVariant = up(0.07f),
+        // on a sky the secondary text must stay readable on the lighter blues, so it is near-white there
+        onSurfaceVariant = if (bgOverride != null) lerp(White, bg, 0.12f) else Color(0xFFA2A3AB),
         surfaceContainerLowest = bg, surfaceContainerLow = up(0.03f), surfaceContainer = up(0.05f),
         surfaceContainerHigh = up(0.08f), surfaceContainerHighest = up(0.11f),
         error = error, outline = up(0.30f), outlineVariant = up(0.12f),
