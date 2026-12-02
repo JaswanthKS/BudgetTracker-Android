@@ -32,6 +32,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -105,7 +108,9 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit) {
 
         // ---------- hero: this month ----------
         val on = MaterialTheme.colorScheme.onPrimary
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.primary).padding(24.dp)) {
+        val heroBase = MaterialTheme.colorScheme.primary
+        val heroFill = Appearance.sky?.let { Brush.linearGradient(listOf(heroBase, lerp(heroBase, it.stops.first(), 0.3f))) } ?: SolidColor(heroBase)
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(heroFill).padding(24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(today.month.getDisplayName(TextStyle.FULL, Locale.US), fontSize = 14.sp, color = on.copy(alpha = 0.8f))

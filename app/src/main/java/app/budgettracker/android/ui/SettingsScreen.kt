@@ -40,6 +40,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import android.app.Activity
@@ -430,7 +432,37 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
                 refreshWidget()
             },
         )
-        Text("Accent: ${Appearance.accent.label}. Black mode uses true black, which saves battery on OLED screens.",
+        Text(
+            Appearance.sky?.let { "Sky: ${it.label}. Pick a mode or accent above to go back to the normal look." }
+                ?: "Accent: ${Appearance.accent.label}. Black mode uses true black, which saves battery on OLED screens.",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+        Gap(16)
+        SectionTitle("Skies")
+        Gap(8)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Sky.entries.forEach { k ->
+                val chosen = Appearance.sky == k
+                Column(
+                    Modifier.width(76.dp).clickable { Appearance.setSky(context, k); refreshWidget() },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        Modifier.size(width = 76.dp, height = 96.dp).clip(RoundedCornerShape(16.dp))
+                            .background(k.page)
+                            .border(if (chosen) 3.dp else 0.5.dp,
+                                if (chosen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
+                                RoundedCornerShape(16.dp)),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        Text(if (chosen) "✓" else k.altitude, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp),
+                            color = if (k.dark) Color.White else Color(0xFF0F1B3D))
+                    }
+                    Text(k.label, fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
+        }
+        Text("Ten skies from sunrise to the edge of the universe. A sky sets its own light or dark look.",
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
 
             }
@@ -606,7 +638,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
                 Triple("Budget, buttons and bills", if (settings.budget > 0) "${money(settings.budget)} / month" else "Not set", "budget"),
                 Triple("Categories you've taught it", if (settings.learn.isEmpty()) "None yet" else "${settings.learn.size}", "categories"),
                 Triple("Currency and region", CurrencyPref.current.code, "currency"),
-                Triple("Appearance", Appearance.mode.label, "appearance"),
+                Triple("Appearance", Appearance.sky?.label ?: Appearance.mode.label, "appearance"),
                 Triple("Data and backup", "Export, restore", "data"),
                 Triple("Help and feedback", "v${BuildConfig.VERSION_NAME}", "help"),
             )

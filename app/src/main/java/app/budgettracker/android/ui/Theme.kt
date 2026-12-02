@@ -35,6 +35,39 @@ enum class Accent(val label: String, val light: Color, val dark: Color) {
     }
 }
 
+/**
+ * Ten "altitude" skies, from sunrise at ground level to the first light of the universe.
+ * [stops] is the page gradient, top to bottom. [dark] skies use light text; the others use dark text.
+ * [accent] colors buttons and the home card; [widgetAccent] is the shade the black home-screen widget uses.
+ */
+enum class Sky(
+    val label: String, val altitude: String, val stars: Boolean, val dark: Boolean,
+    val stops: List<Color>, val accent: Color, val widgetAccent: Color,
+) {
+    SUNRISE("Sunrise", "0 m", false, false,
+        listOf(Color(0xFFFEE2CE), Color(0xFFFDD2C7), Color(0xFFFCA3A4), Color(0xFFE78DA5)), Color(0xFFC2456A), Color(0xFFFF7A9A)),
+    CLOUD_LINE("Cloud line", "2 km", false, false,
+        listOf(Color(0xFFB7E3FB), Color(0xFFABE0FD), Color(0xFFB7CAFA), Color(0xFFE4C3EA)), Color(0xFF3C6FD8), Color(0xFF7AA7FF)),
+    CRUISING("Cruising", "11 km", false, false,
+        listOf(Color(0xFF64C5FC), Color(0xFF59BEFD), Color(0xFF4B9EF4), Color(0xFF3A86EB)), Color(0xFF0B3D91), Color(0xFF5AB0FF)),
+    STRATOSPHERE("Stratosphere", "50 km", false, true,
+        listOf(Color(0xFF6F96F0), Color(0xFF628DEC), Color(0xFF626ACE), Color(0xFF4854B7)), Color(0xFFFFB3D9), Color(0xFFFFB3D9)),
+    KARMAN("Kármán line", "100 km", true, true,
+        listOf(Color(0xFF21569E), Color(0xFF174A8D), Color(0xFF123E82), Color(0xFF0D306F)), Color(0xFF4DF0A8), Color(0xFF4DF0A8)),
+    LOW_ORBIT("Low orbit", "400 km", true, true,
+        listOf(Color(0xFF1C458E), Color(0xFF113B7D), Color(0xFF102C6A), Color(0xFF0E235E)), Color(0xFFFFB347), Color(0xFFFFB347)),
+    PLEIADES("Pleiades", "444 ly", true, true,
+        listOf(Color(0xFF443784), Color(0xFF322B71), Color(0xFF252266), Color(0xFF1C1B5A)), Color(0xFF9DB4FF), Color(0xFF9DB4FF)),
+    ORION("Orion nebula", "1,344 ly", true, true,
+        listOf(Color(0xFF5C3976), Color(0xFF4E2F6A), Color(0xFF2A1E56), Color(0xFF1D164D)), Color(0xFFF08AD0), Color(0xFFF08AD0)),
+    ANDROMEDA("Andromeda", "2.5 M ly", true, true,
+        listOf(Color(0xFF283167), Color(0xFF19234F), Color(0xFF0A1845), Color(0xFF061242)), Color(0xFFFFC66E), Color(0xFFFFC66E)),
+    EDGE_OF_LIGHT("Edge of light", "13.8 B ly", true, true,
+        listOf(Color(0xFF0D1D46), Color(0xFF051333), Color(0xFF02102F), Color(0xFF000B29)), Color(0xFFFF9E6B), Color(0xFFFF9E6B));
+
+    val page: androidx.compose.ui.graphics.Brush get() = androidx.compose.ui.graphics.Brush.verticalGradient(stops)
+}
+
 data class Shades(val light: Color, val dark: Color)
 
 private fun hsvOf(c: Color): FloatArray = FloatArray(3).also { android.graphics.Color.colorToHSV(c.toArgb(), it) }
@@ -58,6 +91,9 @@ object Appearance {
         private set
     var accent by mutableStateOf(Accent.VIOLET)
         private set
+    /** The sky theme in use, or null for the normal light/dark look with an accent color. */
+    var sky by mutableStateOf<Sky?>(null)
+        private set
     /** The last color picked in the custom picker (kept even when a preset is selected). */
     var custom by mutableStateOf(Color(0xFF8B7CFF))
         private set
@@ -69,20 +105,30 @@ object Appearance {
         mode = runCatching { ThemeMode.valueOf(p.getString("mode", null)!!) }.getOrDefault(ThemeMode.SYSTEM)
         accent = runCatching { Accent.valueOf(p.getString("accent", null)!!) }.getOrDefault(Accent.VIOLET)
         if (p.contains("custom")) custom = Color(p.getInt("custom", 0))
+        sky = p.getString("sky", null)?.let { n -> Sky.entries.firstOrNull { it.name == n } }
+    }
+
+    /** Choose a sky theme (or null to go back to the normal look). */
+    fun setSky(context: Context, value: Sky?) {
+        sky = value
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("sky", value?.name ?: "").apply()
     }
 
     fun set(context: Context, mode: ThemeMode = this.mode, accent: Accent = this.accent, custom: Color = this.custom) {
         this.mode = mode
         this.accent = accent
         this.custom = custom
+        this.sky = null // choosing a mode or accent goes back to the normal look
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("mode", mode.name).putString("accent", accent.name).putInt("custom", custom.toArgb())
+            .putString("sky", "")
             .apply()
     }
 
     /** The bright shade, for the widget (which always draws on black). Read outside of Compose. */
     fun storedDarkShade(context: Context): Color {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        Sky.entries.firstOrNull { it.name == p.getString("sky", null) }?.let { return it.widgetAccent }
         val a = runCatching { Accent.valueOf(p.getString("accent", null)!!) }.getOrDefault(Accent.VIOLET)
         return if (a == Accent.CUSTOM && p.contains("custom")) shadesFor(Color(p.getInt("custom", 0))).dark else a.dark
     }
@@ -102,22 +148,22 @@ private fun onColor(c: Color) = if (c.luminance() > 0.42f) Color(0xFF111111) els
 
 private fun hueDistance(a: Float, b: Float): Float { val d = kotlin.math.abs(a - b) % 360f; return if (d > 180f) 360f - d else d }
 
-private fun lightScheme(p: Color, error: Color): ColorScheme {
-    val bg = Color(0xFFF4F4F7) // soft grey page; cards are white (see cardColor)
+private fun lightScheme(p: Color, error: Color, bgOverride: Color? = null, ink: Color = Color(0xFF141416)): ColorScheme {
+    val bg = bgOverride ?: Color(0xFFF4F4F7) // soft grey page; cards are white (see cardColor)
     return lightColorScheme(
         primary = p, onPrimary = onColor(p),
         primaryContainer = lerp(bg, p, 0.13f), onPrimaryContainer = lerp(p, Black, 0.55f),
         secondaryContainer = lerp(bg, p, 0.28f), onSecondaryContainer = lerp(p, Black, 0.55f),
-        background = bg, surface = bg, onBackground = Color(0xFF141416), onSurface = Color(0xFF141416),
-        surfaceVariant = Color(0xFFECECF1), onSurfaceVariant = Color(0xFF5D6068),
+        background = bg, surface = bg, onBackground = ink, onSurface = ink,
+        surfaceVariant = Color(0xFFECECF1), onSurfaceVariant = if (bgOverride != null) lerp(ink, Color.White, 0.25f) else Color(0xFF5D6068),
         surfaceContainerLowest = White, surfaceContainerLow = Color(0xFFFAFAFC), surfaceContainer = Color(0xFFF0F0F3),
         surfaceContainerHigh = Color(0xFFEEEEF1), surfaceContainerHighest = Color(0xFFE8E8EC),
         error = error, outline = Color(0xFFB9BAC0), outlineVariant = Color(0xFFE2E2E6),
     )
 }
 
-private fun darkScheme(p: Color, black: Boolean, error: Color): ColorScheme {
-    val bg = if (black) Black else Color(0xFF121214)
+private fun darkScheme(p: Color, black: Boolean, error: Color, bgOverride: Color? = null): ColorScheme {
+    val bg = bgOverride ?: if (black) Black else Color(0xFF121214)
     fun up(step: Float) = lerp(bg, White, step)
     return darkColorScheme(
         primary = p, onPrimary = onColor(p),
@@ -133,7 +179,7 @@ private fun darkScheme(p: Color, black: Boolean, error: Color): ColorScheme {
 
 /** True when the chosen mode (or the phone, for System) is dark. */
 @Composable
-fun isDarkAppearance(): Boolean = when (Appearance.mode) {
+fun isDarkAppearance(): Boolean = Appearance.sky?.dark ?: when (Appearance.mode) {
     ThemeMode.SYSTEM -> isSystemInDarkTheme()
     ThemeMode.LIGHT -> false
     ThemeMode.DARK, ThemeMode.BLACK -> true
@@ -142,7 +188,8 @@ fun isDarkAppearance(): Boolean = when (Appearance.mode) {
 @Composable
 fun BudgetTheme(content: @Composable () -> Unit) {
     val dark = isDarkAppearance()
-    val shades = Appearance.shades()
+    val sky = Appearance.sky
+    val shades = if (sky != null) Shades(sky.accent, sky.accent) else Appearance.shades()
     // the accent glides to its new color instead of snapping
     val primary by animateColorAsState(if (dark) shades.dark else shades.light, tween(380), label = "accent")
     val hue = hsvOf(if (dark) shades.dark else shades.light)[0]
@@ -159,7 +206,12 @@ fun BudgetTheme(content: @Composable () -> Unit) {
         dark -> Color(0xFFE0A33A)
         else -> Color(0xFFC08A1E)
     }
-    val scheme = if (!dark) lightScheme(primary, error) else darkScheme(primary, Appearance.mode == ThemeMode.BLACK, error)
+    val scheme = when {
+        sky != null && sky.dark -> darkScheme(primary, false, error, sky.stops.last())
+        sky != null -> lightScheme(primary, error, sky.stops[1], Color(0xFF0F1B3D))
+        !dark -> lightScheme(primary, error)
+        else -> darkScheme(primary, Appearance.mode == ThemeMode.BLACK, error)
+    }
     CompositionLocalProvider(LocalCaution provides caution) {
         MaterialTheme(colorScheme = scheme, content = content)
     }

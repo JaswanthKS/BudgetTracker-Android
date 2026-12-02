@@ -69,7 +69,11 @@ private fun MainScaffold(vm: BudgetViewModel) {
             if (r == SnackbarResult.ActionPerformed) undo?.invoke()
         }
     }
+    val sky = Appearance.sky
+    Box(Modifier.fillMaxSize()) {
+    if (sky != null) SkyBackdrop(sky, Modifier.fillMaxSize())
     Scaffold(
+        containerColor = if (sky != null) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (loaded && (tab == Tab.HOME || tab == Tab.ENTRIES)) {
@@ -110,6 +114,7 @@ private fun MainScaffold(vm: BudgetViewModel) {
                 }
             }
         }
+    }
     }
     if (showAdd) AddSheet(vm, notify) { showAdd = false }
 }
