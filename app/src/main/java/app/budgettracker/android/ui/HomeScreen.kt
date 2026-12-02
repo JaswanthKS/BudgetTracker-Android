@@ -17,7 +17,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import android.app.Activity
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import app.budgettracker.android.data.Auth
+import kotlinx.coroutines.launch
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -87,6 +93,9 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
     val income by vm.income.collectAsStateWithLifecycle()
     val user by vm.user.collectAsStateWithLifecycle()
     var showIncomeDialog by remember { mutableStateOf(false) }
+    var showProfile by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var goalToFund by remember { mutableStateOf<Goal?>(null) }
     var editing by remember { mutableStateOf<Expense?>(null) }
     val today = rememberToday()
@@ -102,7 +111,7 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
                 Text(greeting() + if (name.isNotBlank()) ", $name" else "", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Your spending", fontSize = 26.sp, fontWeight = FontWeight.Bold)
             }
-            Box(Modifier.clip(CircleShape).clickable(onClick = onOpenProfile)) {
+            Box(Modifier.clip(CircleShape).clickable { showProfile = true }) {
                 Avatar(user?.photoUrl?.toString(), name.firstOrNull() ?: user?.email?.firstOrNull() ?: '?', 40.dp)
             }
         }
@@ -328,6 +337,34 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
             }
         }
 
+        // ---------- last month recap (first week of the month) ----------
+        if (today.dayOfMonth <= 7) {
+            val ms = today.withDayOfMonth(1)
+            val pms = ms.minusMonths(1)
+            val lastItems = remember(items, today) { items.inRange(pms, ms) }
+            if (lastItems.isNotEmpty()) {
+                val lastTotal = lastItems.sumOf { it.amount }
+                val before = remember(items, today) { items.sumRange(pms.minusMonths(1), pms) }
+                val top = remember(items, today) {
+                    lastItems.groupBy { it.category }.mapValues { e -> e.value.sumOf { it.amount } }.maxByOrNull { it.value }
+                }
+                Gap(12)
+                AppCard {
+                    BlockTitle(pms.month.getDisplayName(TextStyle.FULL, Locale.US) + " recap")
+                    Gap(6)
+                    Text(money(lastTotal) + " spent", fontSize = 22.sp, fontWeight = FontWeight.Bold, style = Tnum)
+                    if (before > 0.005) {
+                        val pct = ((lastTotal - before) / before * 100).roundToInt()
+                        Text(
+                            when { pct == 0 -> "Same as the month before"; pct > 0 -> "▲ $pct% more than the month before"; else -> "▼ ${-pct}% less than the month before" },
+                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (top != null) Text("Biggest category: ${top.key} (${money(top.value)})", Modifier.padding(top = 4.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+
         // ---------- upcoming bills ----------
         if (settings.recurring.isNotEmpty()) {
             Gap(12)
@@ -360,6 +397,22 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
     }
 
     EditEntryHost(vm, notify, editing) { editing = null }
+
+    if (showProfile) AlertDialog(
+        onDismissRequest = { showProfile = false },
+        title = { Text(user?.displayName?.takeIf { it.isNotBlank() } ?: "Your account") },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                Avatar(user?.photoUrl?.toString(), name.firstOrNull() ?: user?.email?.firstOrNull() ?: '?', 72.dp)
+                Gap(12)
+                Text(user?.email.orEmpty(), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton(onClick = { showProfile = false; onOpenProfile() }) { Text("Settings") } },
+        dismissButton = {
+            TextButton(onClick = { showProfile = false; (context as? Activity)?.let { a -> scope.launch { Auth.signOut(a) } } }) { Text("Sign out") }
+        },
+    )
 
     if (showIncomeDialog) AmountDialog(
         title = "Add income", confirmLabel = "Add",
