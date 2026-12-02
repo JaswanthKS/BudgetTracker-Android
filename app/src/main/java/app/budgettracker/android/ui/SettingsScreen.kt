@@ -658,7 +658,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
                 Text("Sign out", Modifier.padding(horizontal = 16.dp).padding(vertical = 17.dp), fontSize = 15.sp, fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.error)
             }
-            Gap(24)
+            Gap(100) // room for the floating bar
         }
     }
     }
@@ -696,6 +696,6 @@ private fun SubPage(title: String, onBack: () -> Unit, content: @Composable andr
         Text(title, Modifier.padding(start = 4.dp), fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Gap(14)
         content()
-        Gap(32)
+        Gap(100) // room for the floating bar
     }
 }
