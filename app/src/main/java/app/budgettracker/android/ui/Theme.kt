@@ -157,7 +157,9 @@ private fun lightScheme(p: Color, error: Color, bgOverride: Color? = null, ink: 
         background = bg, surface = bg, onBackground = ink, onSurface = ink,
         surfaceVariant = Color(0xFFECECF1), onSurfaceVariant = if (bgOverride != null) lerp(ink, Color.White, 0.25f) else Color(0xFF5D6068),
         surfaceContainerLowest = White, surfaceContainerLow = Color(0xFFFAFAFC), surfaceContainer = Color(0xFFF0F0F3),
-        surfaceContainerHigh = Color(0xFFEEEEF1), surfaceContainerHighest = Color(0xFFE8E8EC),
+        // dialogs and menus: a soft tint of the sky instead of near-white, so they match the page
+        surfaceContainerHigh = if (bgOverride != null) lerp(lerp(bg, White, 0.45f), p, 0.07f) else Color(0xFFEEEEF1),
+        surfaceContainerHighest = Color(0xFFE8E8EC),
         error = error, outline = Color(0xFFB9BAC0), outlineVariant = Color(0xFFE2E2E6),
     )
 }
