@@ -1,5 +1,8 @@
 package app.budgettracker.android.data
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlin.math.roundToLong
 
 /**
@@ -28,11 +31,21 @@ object Categories {
         cat to Regex("""(?:^|[^a-z])(?:$words)""", RegexOption.IGNORE_CASE)
     }
 
-    val names: List<String> = rules.map { it.first } + OTHER
+    /** The categories that come with the app. */
+    val builtIn: List<String> = rules.map { it.first } + OTHER
+
+    /** Categories this person added (from their settings). Observed by the screens, so lists update at once. */
+    var custom: List<CustomCategory> by mutableStateOf(emptyList())
+        private set
+
+    fun setCustom(list: List<CustomCategory>) { custom = list }
+
+    /** Built-in categories, then the person's own, then Other last. */
+    val names: List<String> get() = rules.map { it.first } + custom.map { it.name } + OTHER
 
     fun of(name: String, learn: Map<String, String>): String {
         val key = name.lowercase().trim()
-        learn[key]?.let { return it }
+        learn[key]?.takeIf { it in names }?.let { return it }
         for ((cat, re) in compiled) if (re.containsMatchIn(key)) return cat
         return OTHER
     }

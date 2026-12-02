@@ -32,7 +32,8 @@ data class Expense(
             if (!DATE.matches(d) || runCatching { java.time.LocalDate.parse(d) }.isFailure) return null // e.g. 2026-02-30
             val a = (m["a"] as? Number)?.toDouble() ?: return null
             if (a.isNaN() || a.isInfinite() || a <= 0) return null
-            val c = (m["c"] as? String)?.takeIf { it in Categories.names } ?: Categories.OTHER
+            // any name is kept (a category the person added may not have loaded yet); it shows in grey until it does
+            val c = (m["c"] as? String)?.trim()?.take(30)?.takeIf { it.isNotEmpty() } ?: Categories.OTHER
             return Expense(
                 id = (m["id"] as? String)?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString(),
                 date = d,
@@ -45,6 +46,24 @@ data class Expense(
         }
     }
 }
+
+/** A category the person added themselves. [color] is an ARGB value from [CATEGORY_COLORS]. */
+data class CustomCategory(val name: String, val color: Long) {
+    fun toMap(): Map<String, Any> = mapOf("n" to name, "c" to color)
+
+    companion object {
+        fun fromMap(m: Map<*, *>): CustomCategory? {
+            val n = (m["n"] as? String)?.trim()?.take(24)?.takeIf { it.isNotEmpty() } ?: return null
+            val c = (m["c"] as? Number)?.toLong() ?: CATEGORY_COLORS.first()
+            return CustomCategory(n, c)
+        }
+    }
+}
+
+val CATEGORY_COLORS: List<Long> = listOf(
+    0xFFE0524D, 0xFFE08A2B, 0xFFC79A12, 0xFF2FA05E, 0xFF17A2B8,
+    0xFF3D7BE0, 0xFF5B6CE0, 0xFF8B5CD6, 0xFFC455C4, 0xFFD6457A,
+)
 
 /** A one-tap button with a fixed price, e.g. Bus fare $2.90. Each person adds their own. */
 data class Preset(val name: String, val amount: Double)
@@ -78,6 +97,7 @@ data class Settings(
     val goals: List<Goal> = emptyList(),
     /** currency code the person chose (see Cur); empty until they choose */
     val currency: String = "",
+    val customCategories: List<CustomCategory> = emptyList(),
 ) {
     fun toMap(): Map<String, Any> = mapOf(
         "budget" to budget,
@@ -87,6 +107,7 @@ data class Settings(
         "limits" to limits,
         "goals" to goals.map { it.toMap() },
         "currency" to currency,
+        "customCategories" to customCategories.map { it.toMap() },
     )
 
     companion object {
@@ -101,20 +122,22 @@ data class Settings(
             } ?: DEFAULT_PRESETS
             val learn = (m["learn"] as? Map<*, *>)?.mapNotNull { (k, v) ->
                 val key = (k as? String)?.take(60) ?: return@mapNotNull null
-                val cat = (v as? String)?.takeIf { it in Categories.names } ?: return@mapNotNull null
+                val cat = (v as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
                 key to cat
             }?.toMap() ?: emptyMap()
             val recurring = (m["recurring"] as? List<*>)?.mapNotNull { (it as? Map<*, *>)?.let(Recurring::fromMap) }
                 ?.distinctBy { it.id } ?: emptyList()
             val limits = (m["limits"] as? Map<*, *>)?.mapNotNull { (k, v) ->
-                val cat = (k as? String)?.takeIf { it in Categories.names } ?: return@mapNotNull null
+                val cat = (k as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
                 val amt = (v as? Number)?.toDouble()?.takeIf { it > 0 && !it.isInfinite() } ?: return@mapNotNull null
                 cat to amt
             }?.toMap() ?: emptyMap()
             val goals = (m["goals"] as? List<*>)?.mapNotNull { (it as? Map<*, *>)?.let(Goal::fromMap) }
                 ?.distinctBy { it.id } ?: emptyList()
             val currency = (m["currency"] as? String)?.takeIf { c -> Cur.entries.any { it.code == c } } ?: ""
-            return Settings(budget, presets, learn, recurring, limits, goals, currency)
+            val customCategories = (m["customCategories"] as? List<*>)?.mapNotNull { (it as? Map<*, *>)?.let(CustomCategory::fromMap) }
+                ?.filter { c -> c.name !in Categories.builtIn }?.distinctBy { it.name.lowercase() }?.take(20) ?: emptyList()
+            return Settings(budget, presets, learn, recurring, limits, goals, currency, customCategories)
         }
     }
 }

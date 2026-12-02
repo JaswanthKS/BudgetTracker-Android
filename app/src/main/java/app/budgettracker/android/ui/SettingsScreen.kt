@@ -352,7 +352,45 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
             }
             Gap(12)
         }
-        "categories" -> SubPage("Categories you\u2019ve taught it", { page = "main" }) {
+        "categories" -> SubPage("Categories", { page = "main" }) {
+            AppCard {
+                SectionTitle("Your own categories")
+                Text("Add one for things the built-in categories miss. It shows up in filters, charts, limits and when you edit an entry.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Gap(8)
+                settings.customCategories.forEach { c ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CategoryTile(c.name, 32.dp)
+                        Text(c.name, Modifier.weight(1f).padding(start = 12.dp))
+                        TextButton(onClick = { vm.removeCustomCategory(c.name); notify("Removed ${c.name}. Its entries moved to Other", null) }) { Text("Remove") }
+                    }
+                }
+                var newCatName by remember { mutableStateOf("") }
+                var newCatColor by remember { mutableStateOf(app.budgettracker.android.data.CATEGORY_COLORS.first()) }
+                OutlinedTextField(
+                    newCatName, { newCatName = it.take(24) }, Modifier.fillMaxWidth().padding(top = 4.dp), singleLine = true,
+                    label = { Text("Category name") }, shape = RoundedCornerShape(14.dp),
+                )
+                Gap(10)
+                app.budgettracker.android.data.CATEGORY_COLORS.chunked(5).forEach { rowColors ->
+                    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        rowColors.forEach { col ->
+                            Box(
+                                Modifier.size(32.dp).clip(CircleShape).background(Color(col.toInt())).clickable { newCatColor = col }
+                                    .then(if (col == newCatColor) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier),
+                            )
+                        }
+                    }
+                }
+                Button(
+                    onClick = {
+                        val err = vm.addCustomCategory(newCatName, newCatColor)
+                        if (err != null) notify(err, null) else { notify("Added ${newCatName.trim()}", null); newCatName = "" }
+                    },
+                    enabled = newCatName.isNotBlank(),
+                ) { Text("Add category") }
+            }
+            Gap(12)
             AppCard {
         // ---------- learned categories ----------
         SectionTitle("Categories you've taught it")
@@ -654,7 +692,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
             // ----- pages -----
             val rows = listOf(
                 Triple("Budget, buttons and bills", if (settings.budget > 0) "${money(settings.budget)} / month" else "Not set", "budget"),
-                Triple("Categories you've taught it", if (settings.learn.isEmpty()) "None yet" else "${settings.learn.size}", "categories"),
+                Triple("Categories", if (settings.customCategories.isEmpty() && settings.learn.isEmpty()) "Add your own" else "${settings.customCategories.size} yours", "categories"),
                 Triple("Currency and region", CurrencyPref.current.code, "currency"),
                 Triple("Appearance", Appearance.sky?.label ?: Appearance.mode.label, "appearance"),
                 Triple("Data and backup", "Export, restore", "data"),

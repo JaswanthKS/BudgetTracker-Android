@@ -13,6 +13,7 @@ import com.google.firebase.firestore.ListenerRegistration
 import app.budgettracker.android.data.Auth
 import app.budgettracker.android.data.BudgetData
 import app.budgettracker.android.data.Categories
+import app.budgettracker.android.data.CustomCategory
 import app.budgettracker.android.data.DEFAULT_PRESETS
 import app.budgettracker.android.data.Expense
 import app.budgettracker.android.data.Goal
@@ -97,7 +98,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         if (u?.uid == uid) return
         listeners.forEach { it.remove() }
         listeners.clear()
-        _items.value = emptyList(); _income.value = emptyList(); _settings.value = Settings(); _syncError.value = null
+        _items.value = emptyList(); _income.value = emptyList(); _settings.value = Settings(); Categories.setCustom(emptyList()); _syncError.value = null
         itemsIn = false; settingsIn = false; markLoaded()
         uid = u?.uid
         if (u == null) { repo = null; return }
@@ -115,6 +116,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             onChange = {
                 _settings.value = it; settingsIn = true; markLoaded()
                 if (it.currency.isNotEmpty()) CurrencyPref.set(it.currency)
+                Categories.setCustom(it.customCategories)
             },
             onError = { Report.problem("sync settings", it); settingsIn = true; markLoaded() },
         )
@@ -255,6 +257,37 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     private fun setGoals(list: List<Goal>) {
         _settings.value = _settings.value.copy(goals = list)
         repo?.setGoals(list)
+    }
+
+    // ---------- your own categories ----------
+
+    /** Adds a category of the person's own. Returns a message to show if it can't be added, or null when it was. */
+    fun addCustomCategory(name: String, color: Long): String? {
+        val n = name.trim().replace(Regex("\\s+"), " ").take(24)
+        if (n.isEmpty()) return "Enter a name"
+        if (Categories.names.any { it.equals(n, ignoreCase = true) }) return "That category already exists"
+        if (Categories.custom.size >= 20) return "You can add up to 20 categories"
+        setCustomCategories(_settings.value.customCategories + CustomCategory(n, color))
+        return null
+    }
+
+    /** Removes one of the person's own categories. Entries that used it move to Other, so nothing disappears. */
+    fun removeCustomCategory(name: String) {
+        val moved = _items.value.filter { it.category == name }.map { it to it.copy(category = Categories.OTHER) }
+        if (moved.isNotEmpty()) {
+            val byId = moved.associate { it.first.id to it.second }
+            _items.value = _items.value.map { byId[it.id] ?: it }
+            repo?.replace(moved)
+        }
+        _settings.value.learn.filterValues { it == name }.keys.toList().forEach { forget(it) }
+        if (name in _settings.value.limits) setLimit(name, 0.0)
+        setCustomCategories(_settings.value.customCategories.filterNot { it.name == name })
+    }
+
+    private fun setCustomCategories(list: List<CustomCategory>) {
+        _settings.value = _settings.value.copy(customCategories = list)
+        Categories.setCustom(list)
+        repo?.setCustomCategories(list)
     }
 
     // ---------- category limits ----------
