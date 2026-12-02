@@ -1,5 +1,7 @@
 package app.budgettracker.android.ui
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.layout.imePadding
 import kotlinx.coroutines.tasks.await
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -183,9 +185,17 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
             val a = r.amount.toDoubleOrNull()
             if (r.name.isBlank() || a == null || a <= 0) null else Preset(r.name.trim(), round2(a))
         }
+        val newRowFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+        var focusRow by remember { mutableStateOf(-1) }
+        var focusTick by remember { mutableStateOf(0) }
+        LaunchedEffect(focusTick) { if (focusTick > 0) runCatching { newRowFocus.requestFocus() } }
         rows.forEachIndexed { i, r ->
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(r.name, { r.name = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text("Name") })
+                OutlinedTextField(
+                    r.name, { r.name = it },
+                    Modifier.weight(1f).then(if (i == focusRow) Modifier.focusRequester(newRowFocus) else Modifier),
+                    singleLine = true, placeholder = { Text("Name") },
+                )
                 OutlinedTextField(
                     r.amount, { r.amount = it }, Modifier.width(96.dp).padding(start = 6.dp), singleLine = true,
                     prefix = { Text(CurrencyPref.current.symbol) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -206,7 +216,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
         }
         val unsaved = validRows() != settings.presets
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { rows.add(PresetRow("", "")) }) { Text("+ Add button") }
+            OutlinedButton(onClick = { rows.add(PresetRow("", "")); focusRow = rows.lastIndex; focusTick++ }) { Text("+ Add button") }
             Button(onClick = { vm.setPresets(validRows()); notify("Buttons saved", null) }, enabled = unsaved) {
                 Text(if (unsaved) "Save buttons" else "Saved")
             }
@@ -574,7 +584,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
             }
             Gap(12)
         }
-        else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        else -> Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             Text("Settings", Modifier.padding(start = 4.dp, top = 20.dp), fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Gap(14)
             // ----- profile card -----
@@ -691,7 +701,7 @@ private fun sendFeedback(context: android.content.Context) {
 /** A settings page: a back button, a title, and the cards you pass in. */
 @Composable
 private fun SubPage(title: String, onBack: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         TextButton(onClick = onBack, Modifier.padding(top = 8.dp)) { Text("‹ Settings") }
         Text(title, Modifier.padding(start = 4.dp), fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Gap(14)

@@ -1,5 +1,7 @@
 package app.budgettracker.android.ui
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -85,7 +87,8 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
         containerColor = sheetColor(),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp).navigationBarsPadding().imePadding()) {
+        Column(Modifier.padding(bottom = 12.dp).navigationBarsPadding().imePadding()) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             Text("Add spending", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Gap(12)
             OutlinedTextField(
@@ -157,10 +160,11 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
                 }
             }
 
-            Gap(18)
+        }
+            // outside the scrolling part, so it is always visible above the keyboard
             Button(
                 onClick = { submit() },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
+                modifier = Modifier.padding(horizontal = 20.dp).padding(top = 12.dp).fillMaxWidth().height(56.dp),
                 shape = RoundedCornerShape(18.dp),
             ) {
                 Text(
