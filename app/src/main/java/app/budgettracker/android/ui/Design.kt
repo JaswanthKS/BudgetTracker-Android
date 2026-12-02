@@ -132,8 +132,35 @@ fun CategoryTile(category: String, size: Dp = 42.dp) {
 
 /** White cards on a soft grey page in light mode; slightly raised cards in dark mode. */
 @Composable
-fun cardColor(): Color =
-    if (isDarkAppearance()) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
+fun cardColor(): Color {
+    // on a sky theme cards are frosted glass over the gradient
+    Appearance.sky?.let { return Color.White.copy(alpha = if (it.dark) 0.10f else 0.55f) }
+    return if (isDarkAppearance()) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
+}
+
+/** Like [cardColor] but solid, for sheets and anything that sits over other content. */
+@Composable
+fun sheetColor(): Color {
+    val sky = Appearance.sky ?: return cardColor()
+    return if (sky.dark) lerp(sky.stops.last(), Color.White, 0.10f) else Color.White
+}
+
+/** The page behind every screen: the sky's gradient, plus faint stars on the night skies. */
+@Composable
+fun SkyBackdrop(sky: Sky, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        drawRect(sky.page)
+        if (sky.stars) {
+            val rnd = java.util.Random(7L)
+            repeat(70) {
+                val x = rnd.nextFloat() * size.width
+                val y = rnd.nextFloat() * size.height
+                val r = (0.6f + rnd.nextFloat() * 1.4f) * density
+                drawCircle(Color.White.copy(alpha = 0.25f + rnd.nextFloat() * 0.55f), r, Offset(x, y))
+            }
+        }
+    }
+}
 
 @Composable
 fun AppCard(modifier: Modifier = Modifier, padding: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {

@@ -82,7 +82,7 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = cardColor(),
+        containerColor = sheetColor(),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp).navigationBarsPadding().imePadding()) {
