@@ -100,7 +100,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         if (u?.uid == uid) return
         listeners.forEach { it.remove() }
         listeners.clear()
-        _items.value = emptyList(); _income.value = emptyList(); _settings.value = Settings(); Categories.setCustom(emptyList()); _syncError.value = null
+        _items.value = emptyList(); _income.value = emptyList(); _settings.value = Settings(); Categories.replaceCustom(emptyList()); _syncError.value = null
         itemsIn = false; settingsIn = false; markLoaded()
         uid = u?.uid
         if (u == null) { repo = null; return }
@@ -118,7 +118,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             onChange = {
                 _settings.value = it; settingsIn = true; markLoaded()
                 if (it.currency.isNotEmpty()) CurrencyPref.set(it.currency)
-                Categories.setCustom(it.customCategories)
+                Categories.replaceCustom(it.customCategories)
             },
             onError = { Report.problem("sync settings", it); settingsIn = true; markLoaded() },
         )
@@ -288,7 +288,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun setCustomCategories(list: List<CustomCategory>) {
         _settings.value = _settings.value.copy(customCategories = list)
-        Categories.setCustom(list)
+        Categories.replaceCustom(list)
         repo?.setCustomCategories(list)
     }
 
