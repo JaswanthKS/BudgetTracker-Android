@@ -15,12 +15,14 @@ data class Expense(
     val createdAt: Long = System.currentTimeMillis(),
     /** true for money coming in (pay, refunds); kept out of all spending totals */
     val income: Boolean = false,
+    /** true for spending the person chose to keep out of the budget and every total (e.g. reimbursed trips) */
+    val unaccounted: Boolean = false,
 ) {
     val month: String get() = date.take(7)
 
     fun toMap(): Map<String, Any> {
         val m = mutableMapOf<String, Any>("id" to id, "d" to date, "n" to name, "a" to amount, "c" to category, "t" to createdAt)
-        if (income) m["k"] = "in"
+        if (income) m["k"] = "in" else if (unaccounted) m["k"] = "un"
         return m
     }
 
@@ -42,6 +44,7 @@ data class Expense(
                 category = c,
                 createdAt = (m["t"] as? Number)?.toLong() ?: 0L,
                 income = m["k"] == "in",
+                unaccounted = m["k"] == "un",
             )
         }
     }

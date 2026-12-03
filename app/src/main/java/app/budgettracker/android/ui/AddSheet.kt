@@ -62,6 +62,8 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
     // null = "today" (follows the clock); only set when another day is picked
     var pickedDate by rememberSaveable { mutableStateOf<String?>(null) }
     val date = pickedDate?.let { LocalDate.parse(it) } ?: today
+    // spending kept out of the budget and every total; switches back off for each new entry
+    var unaccounted by rememberSaveable { mutableStateOf(false) }
     val yesterday = today.minusDays(1)
     val parsed = remember(text, settings) { parseEntry(text, settings.presets, settings.learn) }
     val good = remember(parsed) { parsed.filter { it.ok } }
@@ -73,10 +75,13 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
             good.isEmpty() -> notify("Type something like “coffee 4.50”", null)
             good.size < parsed.size -> notify("Some items need an amount", null)
             else -> {
-                val made = vm.add(parsed, date)
+                val made = vm.add(parsed, date, unaccounted)
                 tick()
                 onDismiss()
-                notify("Added ${made.size} · ${money(made.sumOf { it.amount })}" + (vm.limitWarning(made)?.let { " · $it" } ?: "")) { vm.remove(made) }
+                notify(
+                    "Added ${made.size} · ${money(made.sumOf { it.amount })}" +
+                        if (unaccounted) " · unaccounted" else (vm.limitWarning(made)?.let { " · $it" } ?: ""),
+                ) { vm.remove(made) }
             }
         }
     }
@@ -127,6 +132,15 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
             }
 
             Gap(14)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FilterChip(selected = unaccounted, onClick = { unaccounted = !unaccounted }, label = { Text("Unaccounted") })
+                if (unaccounted) Text(
+                    "Not counted in your budget or totals",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Gap(14)
             Text("When", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Gap(6)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -149,10 +163,13 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
                     settings.presets.forEach { p ->
                         SuggestionChip(
                             onClick = {
-                                val made = vm.addPreset(p, date)
+                                val made = vm.addPreset(p, date, unaccounted)
                                 tick()
                                 onDismiss()
-                                notify("Added ${p.name} · ${money(p.amount)}" + (vm.limitWarning(made)?.let { " · $it" } ?: "")) { vm.remove(made) }
+                                notify(
+                                    "Added ${p.name} · ${money(p.amount)}" +
+                                        if (unaccounted) " · unaccounted" else (vm.limitWarning(made)?.let { " · $it" } ?: ""),
+                                ) { vm.remove(made) }
                             },
                             label = { Text("${p.name} · ${money(p.amount)}") },
                         )
