@@ -5,6 +5,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -216,7 +217,8 @@ fun BudgetTheme(content: @Composable () -> Unit) {
         !dark -> lightScheme(primary, error)
         else -> darkScheme(primary, Appearance.mode == ThemeMode.BLACK, error)
     }
-    CompositionLocalProvider(LocalCaution provides caution) {
+    // plain Text outside a Scaffold/Surface (sheets, dialogs, popups) would otherwise default to black, unreadable on dark themes
+    CompositionLocalProvider(LocalCaution provides caution, LocalContentColor provides scheme.onBackground) {
         MaterialTheme(colorScheme = scheme, content = content)
     }
 }
