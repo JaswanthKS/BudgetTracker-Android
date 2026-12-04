@@ -93,7 +93,7 @@ private fun deltaText(f: Figure): Pair<String, Boolean>? {
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
-fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpenProfile: () -> Unit = {}) {
+fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpenProfile: () -> Unit = {}, onEditButtons: () -> Unit = {}) {
     val items by vm.items.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val syncError by vm.syncError.collectAsStateWithLifecycle()
@@ -202,9 +202,11 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
 
         // ---------- quick add: the person's one-tap buttons ----------
         if (settings.presets.isNotEmpty()) {
-            Gap(16)
-            Text("Quick add", Modifier.padding(start = 4.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Gap(8)
+            Gap(10)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Quick add", Modifier.weight(1f).padding(start = 4.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = onEditButtons) { Text("Edit") }
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 settings.presets.forEach { p ->
                     val shape = RoundedCornerShape(50)
