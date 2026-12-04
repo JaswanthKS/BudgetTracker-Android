@@ -98,6 +98,8 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = sheetColor(),
+        // sheetColor() isn't a theme color, so without this plain Text fell back to a dark ink on the dark sheet
+        contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(Modifier.padding(bottom = 12.dp).navigationBarsPadding().imePadding()) {
