@@ -1,8 +1,8 @@
 # Budget Tracker (Android)
 
-![Version](https://img.shields.io/badge/version-1.0.2-blue) ![Platform](https://img.shields.io/badge/platform-Android-brightgreen) ![Built with](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF)
+![Version](https://img.shields.io/badge/version-1.0.8-blue) ![Platform](https://img.shields.io/badge/platform-Android-brightgreen) ![Built with](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF)
 
-**Current release: 1.0.2** (build 3). See [What's new](#whats-new) below.
+**Current release: 1.0.8** (build 9). See [What's new](#whats-new) below.
 
 A personal budget app for you, your family and friends. Each person signs in with their own Google account and gets a private tracker. Every phone signed in to the same account shows the same data, kept in sync.
 
@@ -17,12 +17,27 @@ A personal budget app for you, your family and friends. Each person signs in wit
 - **Monthly budget:** what's left, a safe amount to spend per day, and where the month is heading.
 - **Settings:** a short list of pages (budget, categories, currency, appearance, data and backup, help) plus a Profile page with your Google photo.
 - **Your look:** light, dark or black mode and your choice of accent colour.
+- **Quick add:** your one-tap buttons right on Home. Tap to add today; long-press to add it as unaccounted.
+- **Unaccounted spends:** mark an entry "Unaccounted" and it stays out of every total and your budget. A switch at the bottom of Home shows them. You can name who will pay you back and mark it **Paid back** later.
+- **Notes** on entries, and search finds them.
+- **Rollover:** optionally carry what's left of last month's budget into this month, or set a budget for just one month.
+- **Weekly summary** notification on Sundays (off by default) and a **no-spend streak** on Home.
+- **Currency converter** (Settings) using daily reference exchange rates, with the last rate kept for offline use.
 - **Backup and restore** as a file (the same format as the browser version), plus Save as CSV for Excel or Sheets.
 - **Works offline** and syncs when the phone is back online. Two phones adding at the same time don't overwrite each other.
 - **App lock** with fingerprint or screen lock, and a daily reminder.
 - Settings → Profile → **Delete account** removes the account and all its data, which Google Play requires for apps with sign-in.
 
 ## What's new
+
+### 1.0.8
+- Unaccounted spends with reimbursable tracking, Quick add on Home, notes and note search.
+- Monthly rollover and per-month budgets, weekly summary notification, no-spend streak.
+- Currency converter with daily rates.
+- Fixed hard-to-read text on dark themes.
+
+### 1.0.3 – 1.0.7
+- Smaller updates and fixes; see the commit history.
 
 ### 1.0.2
 - New look: a hero card for this month, a floating **+** button with an add sheet, category icons and colours, cards and smoother transitions.
@@ -81,22 +96,22 @@ Open the `BudgetTracker` folder in Android Studio and let Gradle sync. If sync c
 ## Publishing to Play (internal testing, same as A-List Tracker)
 
 1. **Play Console → Create app** → name `Budget Tracker`, App, Free.
-2. In Android Studio: **Build → Generate Signed App Bundle** and create a new keystore for this app. Back up the `.jks` file and its passwords, for example to Google Drive. You can't publish updates without them.
+2. In Android Studio: **Build → Generate Signed App Bundle** and create a keystore for this app the first time only (after that, always reuse it, never create a new one). Back up the `.jks` file and its passwords, for example to Google Drive. You can't publish updates without them.
 3. **Test and release → Internal testing → Create new release** and upload the `.aab`.
 4. **Important for Google sign-in:** go to **Test and release → Setup → App integrity → App signing**, copy the **SHA-1 of the app signing key certificate**, and add it in **Firebase → Project settings → Your apps → Add fingerprint**. Add the upload key's SHA-1 as well. Without this, sign-in works from Android Studio but fails in the Play version.
 5. **Testers tab:** create an email list with family and friends' Gmail addresses (up to 100), save, and send them the opt-in link.
 6. Fill in the app content forms:
-   - **Privacy policy URL:** host `PRIVACY.md`, for example on GitHub. Put your contact email in it first.
+   - **Privacy policy URL:** use the hosted policy page (`PRIVACY.md` here is only a pointer).
    - **Data safety:**
      - collects email address (account management) and financial info that users enter themselves (purchase history, app functionality)
      - encrypted in transit; not shared
      - users can delete their account
-   - **Delete account URL:** host `DELETE_ACCOUNT.md` and paste its link.
+   - **Delete account URL:** use the hosted delete-account page (same text as `DELETE_ACCOUNT.md`).
    - **Ads:** no.
    - **Target audience:** 18+.
 
 ### Updating later
-In `app/build.gradle.kts`, raise `versionCode` (the current one is 3, so use 4 next) and `versionName` (currently 1.0.2), and add a line to **What's new** above. Then build a new signed bundle and upload it to internal testing. Everyone's data stays in their accounts.
+In `app/build.gradle.kts`, raise `versionCode` (currently 9) and `versionName` (currently 1.0.8), and add a line to **What's new** above. Then build a new signed bundle and upload it to internal testing. Everyone's data stays in their accounts.
 
 ### If someone emails asking to delete their account
 In the Firebase console:
