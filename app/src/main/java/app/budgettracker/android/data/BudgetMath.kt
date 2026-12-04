@@ -82,3 +82,11 @@ fun nextSunday(now: LocalDateTime, hour: Int): LocalDateTime {
     if (!at.isAfter(now)) at = at.plusDays(7)
     return at
 }
+
+// ---------- currency converter ----------
+
+/** [amount] times [rate], rounded to cents. */
+fun convertAmount(amount: Double, rate: Double): Double = cents(amount * rate)
+
+/** A rate for display: 4 decimals, without trailing zeros ("89.6234", "0.0112", "1"). */
+fun rateText(rate: Double): String = String.format(java.util.Locale.US, "%.4f", rate).trimEnd('0').trimEnd('.')

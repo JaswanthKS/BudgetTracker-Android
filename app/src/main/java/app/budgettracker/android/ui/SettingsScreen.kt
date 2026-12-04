@@ -79,6 +79,9 @@ import app.budgettracker.android.data.Categories
 import app.budgettracker.android.data.Period
 import app.budgettracker.android.BuildConfig
 import app.budgettracker.android.data.Preset
+import app.budgettracker.android.data.Rates
+import app.budgettracker.android.data.convertAmount
+import app.budgettracker.android.data.rateText
 import app.budgettracker.android.data.money
 import app.budgettracker.android.data.round2
 import java.time.LocalDate
@@ -384,6 +387,64 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
 
             }
             Gap(12)
+        }
+        "converter" -> SubPage("Currency converter", { page = "main" }) {
+            AppCard {
+                // start from the currency the person uses, converting into rupees (or dollars, for someone already in rupees)
+                var fromCode by rememberSaveable { mutableStateOf(CurrencyPref.current.code) }
+                var toCode by rememberSaveable { mutableStateOf(if (CurrencyPref.current == Cur.USD) "INR" else "USD") }
+                var amountText by rememberSaveable { mutableStateOf("100") }
+                var quote by remember { mutableStateOf<Rates.Quote?>(null) }
+                var loading by remember { mutableStateOf(false) }
+                var refresh by remember { mutableStateOf(0) }
+                LaunchedEffect(fromCode, toCode, refresh) {
+                    loading = true
+                    quote = Rates.get(context, fromCode, toCode)
+                    loading = false
+                }
+                val names = Cur.entries.map { "${it.code} · ${it.label}" }
+                Text("Amount", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(
+                    amountText, { amountText = it }, Modifier.fillMaxWidth(), singleLine = true,
+                    prefix = { Text(Cur.entries.first { it.code == fromCode }.symbol) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                )
+                Gap(10)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DropdownField(fromCode, names, { fromCode = Cur.entries[it].code }, Modifier.weight(1f))
+                    TextButton(onClick = { val t = fromCode; fromCode = toCode; toCode = t }) { Text("⇄") }
+                    DropdownField(toCode, names, { toCode = Cur.entries[it].code }, Modifier.weight(1f))
+                }
+                Gap(16)
+                val q = quote
+                val amt = amountText.toDoubleOrNull()
+                val target = Cur.entries.first { it.code == toCode }
+                if (q != null && amt != null && amt >= 0) {
+                    Text(target.format(convertAmount(amt, q.rate)), fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    Text("1 $fromCode = ${rateText(q.rate)} $toCode", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val day = runCatching { Period.DAY.longLabel(java.time.LocalDate.parse(q.date)) }.getOrDefault(q.date)
+                    Text(
+                        if (q.fresh) "Daily rate, published $day" else "Saved rate from $day. No connection, so it may be out of date.",
+                        fontSize = 12.sp, color = if (q.fresh) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                    )
+                } else if (loading) {
+                    Text("Getting the latest rate…", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else if (q == null) {
+                    Text("Couldn't get a rate. Check your connection and try again.", fontSize = 14.sp, color = MaterialTheme.colorScheme.error)
+                } else {
+                    Text("Enter an amount", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Gap(8)
+                OutlinedButton(onClick = { refresh++ }, enabled = !loading) { Text(if (loading) "Updating…" else "Refresh rate") }
+            }
+            Gap(12)
+            AppCard {
+                Text("Rates are daily reference rates, so they won't match a live market tick. Banks and money-transfer services use their own rate and fees, so the amount that arrives will differ a little.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Gap(6)
+                Text("Only the two currency codes are sent to get a rate. Your spending stays on your account.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         "categories" -> SubPage("Categories", { page = "main" }) {
             AppCard {
@@ -777,6 +838,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
                 Triple("Budget, buttons and bills", if (settings.budget > 0) "${money(settings.budget)} / month" else "Not set", "budget"),
                 Triple("Categories", if (settings.customCategories.isEmpty() && settings.learn.isEmpty()) "Add your own" else "${settings.customCategories.size} yours", "categories"),
                 Triple("Currency and region", CurrencyPref.current.code, "currency"),
+                Triple("Currency converter", "Daily rates", "converter"),
                 Triple("Appearance", Appearance.sky?.label ?: Appearance.mode.label, "appearance"),
                 Triple("Data and backup", "Export, restore", "data"),
                 Triple("Help and feedback", "v${BuildConfig.VERSION_NAME}", "help"),
