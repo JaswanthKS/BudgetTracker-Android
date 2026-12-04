@@ -94,6 +94,7 @@ fun EditExpenseDialog(
     var amount by remember { mutableStateOf(fmt2(expense.amount)) }
     var date by remember { mutableStateOf(LocalDate.parse(expense.date)) }
     var category by remember { mutableStateOf(expense.category) }
+    var note by remember { mutableStateOf(expense.note) }
     val amt = amount.toDoubleOrNull()
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -106,6 +107,7 @@ fun EditExpenseDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     isError = amt == null || amt <= 0,
                 )
+                OutlinedTextField(note, { note = it.take(100) }, label = { Text("Note (optional)") }, singleLine = true)
                 OutlinedButton(onClick = { pickDate(context, date) { date = it } }) { Text(dateChipLabel(date, LocalDate.now())) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Category: ")
@@ -120,7 +122,7 @@ fun EditExpenseDialog(
             TextButton(
                 enabled = amt != null && amt > 0 && name.isNotBlank(),
                 onClick = {
-                    onSave(expense.copy(name = name.trim(), amount = round2(amt ?: expense.amount), date = date.toString(), category = category),
+                    onSave(expense.copy(name = name.trim(), amount = round2(amt ?: expense.amount), date = date.toString(), category = category, note = note.trim()),
                         category != expense.category)
                 },
             ) { Text("Save") }
