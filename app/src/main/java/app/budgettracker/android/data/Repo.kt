@@ -109,6 +109,14 @@ class Repo(uid: String) {
 
     fun setBudget(b: Double) { settingsDoc.set(mapOf("budget" to b), SetOptions.merge()).reportFailure("save settings") }
 
+    fun setRollover(on: Boolean) { settingsDoc.set(mapOf("rollover" to on), SetOptions.merge()).reportFailure("save settings") }
+
+    /** amount <= 0 removes the one-month budget, so the usual budget applies again */
+    fun setMonthBudget(month: String, amount: Double) {
+        val v: Any = if (amount > 0) amount else FieldValue.delete()
+        settingsDoc.set(mapOf("monthBudgets" to mapOf(month to v)), SetOptions.merge()).reportFailure("save settings")
+    }
+
     fun setPresets(list: List<Preset>) {
         settingsDoc.set(mapOf("presets" to list.map { mapOf("n" to it.name, "a" to it.amount) }), SetOptions.merge()).reportFailure("save settings")
     }

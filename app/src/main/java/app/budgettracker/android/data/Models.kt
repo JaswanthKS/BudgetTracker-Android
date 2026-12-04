@@ -112,6 +112,10 @@ data class Settings(
     /** currency code the person chose (see Cur); empty until they choose */
     val currency: String = "",
     val customCategories: List<CustomCategory> = emptyList(),
+    /** carry unspent budget from one month into the next */
+    val rollover: Boolean = false,
+    /** "yyyy-MM" -> a budget set just for that month, instead of the usual one */
+    val monthBudgets: Map<String, Double> = emptyMap(),
 ) {
     fun toMap(): Map<String, Any> = mapOf(
         "budget" to budget,
@@ -122,6 +126,8 @@ data class Settings(
         "goals" to goals.map { it.toMap() },
         "currency" to currency,
         "customCategories" to customCategories.map { it.toMap() },
+        "rollover" to rollover,
+        "monthBudgets" to monthBudgets,
     )
 
     companion object {
@@ -151,7 +157,14 @@ data class Settings(
             val currency = (m["currency"] as? String)?.takeIf { c -> Cur.entries.any { it.code == c } } ?: ""
             val customCategories = (m["customCategories"] as? List<*>)?.mapNotNull { (it as? Map<*, *>)?.let(CustomCategory::fromMap) }
                 ?.filter { c -> c.name !in Categories.builtIn }?.distinctBy { it.name.lowercase() }?.take(20) ?: emptyList()
-            return Settings(budget, presets, learn, recurring, limits, goals, currency, customCategories)
+            val monthKey = Regex("""\d{4}-\d\d""")
+            val monthBudgets = (m["monthBudgets"] as? Map<*, *>)?.mapNotNull { (k, v) ->
+                val key = (k as? String)?.takeIf { monthKey.matches(it) } ?: return@mapNotNull null
+                val amt = (v as? Number)?.toDouble()?.takeIf { it > 0 && !it.isInfinite() } ?: return@mapNotNull null
+                key to amt
+            }?.toMap() ?: emptyMap()
+            return Settings(budget, presets, learn, recurring, limits, goals, currency, customCategories,
+                rollover = m["rollover"] == true, monthBudgets = monthBudgets)
         }
     }
 }
