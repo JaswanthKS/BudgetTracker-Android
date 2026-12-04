@@ -171,6 +171,35 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
                 vm.setBudget(v); notify(if (v > 0) "Budget set" else "Budget removed", null)
             }) { Text("Save") }
         }
+        Gap(12)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Carry over what's left", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text("Budget you don't spend is added to next month's budget.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            androidx.compose.material3.Switch(checked = settings.rollover, onCheckedChange = { vm.setRollover(it) })
+        }
+        Gap(12)
+        val thisMonth = remember { java.time.YearMonth.now() }
+        var monthText by remember(settings.monthBudgets) {
+            mutableStateOf(settings.monthBudgets[thisMonth.toString()]?.let { "%.0f".format(it) } ?: "")
+        }
+        Text("Just for ${Period.MONTH.longLabel(thisMonth.atDay(1))}", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Text("A different budget for this month only, such as a trip month. Leave it empty to use your usual budget.", fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Gap(6)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                monthText, { monthText = it }, Modifier.weight(1f), singleLine = true,
+                prefix = { Text(CurrencyPref.current.symbol) }, placeholder = { Text(if (settings.budget > 0) "%.0f".format(settings.budget) else "e.g. 1200") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            )
+            Button(onClick = {
+                val v = monthText.toDoubleOrNull() ?: 0.0
+                vm.setMonthBudget(thisMonth, v)
+                notify(if (v > 0) "Budget for this month set" else "Using your usual budget this month", null)
+            }) { Text("Set") }
+        }
 
             }
             Gap(12)

@@ -246,6 +246,19 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         repo?.setBudget(v)
     }
 
+    fun setRollover(on: Boolean) {
+        _settings.value = _settings.value.copy(rollover = on)
+        repo?.setRollover(on)
+    }
+
+    /** A budget for just this month; amount <= 0 goes back to the usual budget. */
+    fun setMonthBudget(month: YearMonth, amount: Double) {
+        val key = month.toString()
+        val cur = _settings.value.monthBudgets
+        _settings.value = _settings.value.copy(monthBudgets = if (amount > 0) cur + (key to amount) else cur - key)
+        repo?.setMonthBudget(key, amount)
+    }
+
     // ---------- income ----------
 
     fun addIncome(name: String, amount: Double, date: LocalDate): Expense {
@@ -423,6 +436,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             val cur = _settings.value
             val s = d.settings
             if (cur.budget <= 0 && s.budget > 0) setBudget(s.budget)
+            if (!cur.rollover && s.rollover) setRollover(true)
+            s.monthBudgets.filterKeys { it !in cur.monthBudgets }.forEach { (k, v) -> setMonthBudget(YearMonth.parse(k), v) }
             if (cur.presets == DEFAULT_PRESETS && s.presets != DEFAULT_PRESETS) setPresets(s.presets)
             s.learn.filterKeys { it !in cur.learn }.forEach { (k, c) ->
                 _settings.value = _settings.value.copy(learn = _settings.value.learn + (k to c))

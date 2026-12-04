@@ -61,6 +61,8 @@ import app.budgettracker.android.data.Figure
 import app.budgettracker.android.data.Goal
 import app.budgettracker.android.data.Period
 import app.budgettracker.android.data.budgetStatus
+import app.budgettracker.android.data.carryIn
+import app.budgettracker.android.data.effectiveBudget
 import app.budgettracker.android.data.headlineFigures
 import app.budgettracker.android.data.inRange
 import app.budgettracker.android.data.limitStatuses
@@ -69,6 +71,7 @@ import app.budgettracker.android.data.moneyShort
 import app.budgettracker.android.data.sumRange
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -114,7 +117,11 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
     val tick = rememberTick()
     val figs = remember(items, today) { headlineFigures(items, today) }
     val month = figs[2]
-    val b = remember(items, settings.budget, settings.recurring, today) { budgetStatus(items, settings.budget, today, settings.recurring) }
+    // this month's budget: the usual one (or one set just for this month) plus anything carried over
+    val thisMonth = YearMonth.from(today)
+    val budgetNow = remember(items, settings, today) { effectiveBudget(settings, items, thisMonth) }
+    val carried = remember(items, settings, today) { if (budgetNow > 0) carryIn(settings, items, thisMonth) else 0.0 }
+    val b = remember(items, budgetNow, settings.recurring, today) { budgetStatus(items, budgetNow, today, settings.recurring) }
     val name = ProfilePrefs.name.ifBlank { user?.displayName?.substringBefore(' ').orEmpty() }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
@@ -339,6 +346,8 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
             Gap(12)
             AppCard {
                 BlockTitle("Monthly budget")
+                if (carried > 0.005) Text("Includes ${money(carried)} carried over from last month", fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Gap(8)
                 LinearProgressIndicator(
                     progress = { (b.spent / b.budget).toFloat().coerceIn(0f, 1f) },
