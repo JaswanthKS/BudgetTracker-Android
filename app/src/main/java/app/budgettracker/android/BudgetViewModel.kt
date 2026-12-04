@@ -392,10 +392,11 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- export / backup ----------
 
     fun exportCsv(): String = buildString {
-        appendLine("date,item,category,amount")
+        appendLine("date,item,category,amount,unaccounted")
         (_items.value + _income.value + _unaccounted.value).sortedBy { it.date }.forEach {
-            val cat = if (it.income) "Income" else if (it.unaccounted) "Unaccounted" else it.category
-            appendLine("${it.date},\"${it.name.replace("\"", "\"\"")}\",$cat,${String.format(Locale.US, "%.2f", it.amount)}")
+            val cat = if (it.income) "Income" else it.category
+            val flag = if (it.unaccounted) "yes" else ""
+            appendLine("${it.date},\"${it.name.replace("\"", "\"\"")}\",$cat,${String.format(Locale.US, "%.2f", it.amount)},$flag")
         }
     }
 
