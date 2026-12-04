@@ -14,8 +14,8 @@ android {
         applicationId = "app.budgettracker.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.0.7"
+        versionCode = 9
+        versionName = "1.0.8"
         // crash reports only from builds people actually use, not from Android Studio runs
         manifestPlaceholders["crashlyticsEnabled"] = true
     }
