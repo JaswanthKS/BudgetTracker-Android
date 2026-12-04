@@ -55,6 +55,10 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     private val _income = MutableStateFlow<List<Expense>>(emptyList())
     val income: StateFlow<List<Expense>> = _income.asStateFlow()
 
+    /** Spending kept out of the budget and every total. Shown only when the person turns on "Show unaccounted" on Home. */
+    private val _unaccounted = MutableStateFlow<List<Expense>>(emptyList())
+    val unaccounted: StateFlow<List<Expense>> = _unaccounted.asStateFlow()
+
     private val _settings = MutableStateFlow(Settings())
     val settings: StateFlow<Settings> = _settings.asStateFlow()
 
@@ -100,7 +104,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         if (u?.uid == uid) return
         listeners.forEach { it.remove() }
         listeners.clear()
-        _items.value = emptyList(); _income.value = emptyList(); _settings.value = Settings(); Categories.replaceCustom(emptyList()); _syncError.value = null
+        _items.value = emptyList(); _income.value = emptyList(); _unaccounted.value = emptyList(); _settings.value = Settings(); Categories.replaceCustom(emptyList()); _syncError.value = null
         itemsIn = false; settingsIn = false; markLoaded()
         uid = u?.uid
         if (u == null) { repo = null; return }
@@ -108,8 +112,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         repo = r
         listeners += r.listenItems(
             onChange = { all ->
-                _items.value = all.filterNot { it.income }
+                _items.value = all.filterNot { it.income || it.unaccounted }
                 _income.value = all.filter { it.income }
+                _unaccounted.value = all.filter { it.unaccounted }
                 _syncError.value = null; itemsIn = true; markLoaded()
             },
             onError = { Report.problem("sync entries", it); _syncError.value = it.message; itemsIn = true; markLoaded() },
@@ -152,33 +157,40 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
 
     fun categoryFor(name: String): String = Categories.of(name, _settings.value.learn)
 
-    /** Returns the new expenses so the caller can offer Undo. */
-    fun add(parsed: List<Parsed>, date: LocalDate): List<Expense> {
+    /** Returns the new expenses so the caller can offer Undo. [unaccounted] keeps them out of the budget and all totals. */
+    fun add(parsed: List<Parsed>, date: LocalDate, unaccounted: Boolean = false): List<Expense> {
         val made = parsed.filter { it.ok }.map {
-            Expense(date = date.toString(), name = it.name, amount = it.amount, category = it.category)
+            Expense(date = date.toString(), name = it.name, amount = it.amount, category = it.category, unaccounted = unaccounted)
         }
-        if (made.isNotEmpty()) { _items.value = _items.value + made; repo?.add(made) }
+        if (made.isNotEmpty()) { put(made); repo?.add(made) }
         return made
     }
 
-    fun addPreset(p: Preset, date: LocalDate): List<Expense> {
-        val e = Expense(date = date.toString(), name = p.name, amount = p.amount, category = categoryFor(p.name))
-        _items.value = _items.value + e
+    fun addPreset(p: Preset, date: LocalDate, unaccounted: Boolean = false): List<Expense> {
+        val e = Expense(date = date.toString(), name = p.name, amount = p.amount, category = categoryFor(p.name), unaccounted = unaccounted)
+        put(listOf(e))
         repo?.add(listOf(e))
         return listOf(e)
+    }
+
+    /** Puts new spending in the right list: counted spending, or unaccounted spending. */
+    private fun put(list: List<Expense>) {
+        _items.value = _items.value + list.filterNot { it.unaccounted }
+        _unaccounted.value = _unaccounted.value + list.filter { it.unaccounted }
     }
 
     fun remove(list: List<Expense>) {
         val ids = list.map { it.id }.toSet()
         _items.value = _items.value.filterNot { it.id in ids }
+        _unaccounted.value = _unaccounted.value.filterNot { it.id in ids }
         repo?.remove(list)
     }
 
     fun restore(list: List<Expense>) {
-        val have = _items.value.map { it.id }.toSet()
+        val have = (_items.value + _unaccounted.value).map { it.id }.toSet()
         val back = list.filterNot { it.id in have }
         if (back.isEmpty()) return
-        _items.value = _items.value + back
+        put(back)
         repo?.add(back)
     }
 
@@ -380,15 +392,16 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- export / backup ----------
 
     fun exportCsv(): String = buildString {
-        appendLine("date,item,category,amount")
-        (_items.value + _income.value).sortedBy { it.date }.forEach {
+        appendLine("date,item,category,amount,unaccounted")
+        (_items.value + _income.value + _unaccounted.value).sortedBy { it.date }.forEach {
             val cat = if (it.income) "Income" else it.category
-            appendLine("${it.date},\"${it.name.replace("\"", "\"\"")}\",$cat,${String.format(Locale.US, "%.2f", it.amount)}")
+            val flag = if (it.unaccounted) "yes" else ""
+            appendLine("${it.date},\"${it.name.replace("\"", "\"\"")}\",$cat,${String.format(Locale.US, "%.2f", it.amount)},$flag")
         }
     }
 
     /** Same format as the browser tracker's backup, so files move between the two. */
-    fun exportBackup(): String = encodeBackup(BudgetData(_items.value + _income.value, _settings.value))
+    fun exportBackup(): String = encodeBackup(BudgetData(_items.value + _income.value + _unaccounted.value, _settings.value))
 
     /** Merges a backup in; entries already here are skipped. Returns entries added, or -1 if the file isn't a backup. */
     fun importBackup(text: String): Int {
@@ -411,11 +424,12 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             if (newGoals.isNotEmpty()) setGoals(_settings.value.goals + newGoals)
             if (cur.currency.isEmpty() && s.currency.isNotEmpty()) setCurrency(s.currency)
         }
-        val have = (_items.value + _income.value).map { it.id }.toSet()
+        val have = (_items.value + _income.value + _unaccounted.value).map { it.id }.toSet()
         val add = d.items.filterNot { it.id in have }
         if (add.isNotEmpty()) {
-            _items.value = _items.value + add.filterNot { it.income }
+            _items.value = _items.value + add.filterNot { it.income || it.unaccounted }
             _income.value = _income.value + add.filter { it.income }
+            _unaccounted.value = _unaccounted.value + add.filter { it.unaccounted }
             repo?.add(add)
         }
         return add.size

@@ -26,6 +26,7 @@ import app.budgettracker.android.data.Auth
 import kotlinx.coroutines.launch
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -91,8 +92,12 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
     val settings by vm.settings.collectAsStateWithLifecycle()
     val syncError by vm.syncError.collectAsStateWithLifecycle()
     val income by vm.income.collectAsStateWithLifecycle()
+    val unaccounted by vm.unaccounted.collectAsStateWithLifecycle()
     val user by vm.user.collectAsStateWithLifecycle()
     var showIncomeDialog by remember { mutableStateOf(false) }
+    // remembered on this phone, so it stays as the person left it
+    val unPrefs = LocalContext.current.applicationContext.getSharedPreferences("home", android.content.Context.MODE_PRIVATE)
+    var showUnaccounted by remember { mutableStateOf(unPrefs.getBoolean("showUnaccounted", false)) }
     var showProfile by remember { mutableStateOf(false) }
     var showRewind by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -407,6 +412,44 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
                 val stillToCome = upcoming.filter { !it.second.isAfter(monthEnd) }.sumOf { it.first.amount }
                 if (stillToCome > 0) Text("Still to come this month: ${money(stillToCome)}", fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
+        }
+
+        // ---------- unaccounted (hidden unless switched on) ----------
+        if (showUnaccounted) {
+            Gap(22)
+            val monthUn = remember(unaccounted, today) {
+                unaccounted.inRange(monthStart, today.plusDays(1)).sortedWith(compareByDescending<Expense> { it.date }.thenByDescending { it.createdAt })
+            }
+            AppCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BlockTitle("Unaccounted this month", Modifier.weight(1f))
+                    Text(money(monthUn.sumOf { it.amount }), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, style = Tnum)
+                }
+                if (monthUn.isEmpty()) {
+                    Text("Nothing unaccounted this month.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    monthUn.forEach { e ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${e.name} · ${Period.DAY.longLabel(LocalDate.parse(e.date))}", Modifier.weight(1f), fontSize = 14.sp)
+                            Text(money(e.amount), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, style = Tnum)
+                            TextButton(onClick = {
+                                vm.remove(listOf(e))
+                                notify("Removed ${e.name}") { vm.restore(listOf(e)) }
+                            }) { Text("✕") }
+                        }
+                    }
+                }
+                Text("Not counted in your budget or totals.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+
+        Gap(16)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Show unaccounted", Modifier.weight(1f), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Switch(checked = showUnaccounted, onCheckedChange = {
+                showUnaccounted = it
+                unPrefs.edit().putBoolean("showUnaccounted", it).apply()
+            })
         }
         Gap(96) // room for the + button
     }
