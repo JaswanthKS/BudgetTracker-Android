@@ -71,7 +71,7 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
         val cat = if (catIdx == 0) null else categoryOptions.getOrNull(catIdx)
         items.filter {
             it.date >= a && it.date < z && (cat == null || it.category == cat) &&
-                (q.isEmpty() || "${it.name} ${it.category}".lowercase().contains(q))
+                (q.isEmpty() || "${it.name} ${it.category} ${it.note}".lowercase().contains(q))
         }
     }
     val total = remember(shown) { shown.sumOf { it.amount } }
@@ -91,7 +91,7 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
         Text("Entries", Modifier.padding(start = 24.dp, top = 20.dp), fontSize = 26.sp, fontWeight = FontWeight.Bold)
         OutlinedTextField(
             query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp),
-            placeholder = { Text("Search entries") }, singleLine = true, shape = RoundedCornerShape(16.dp),
+            placeholder = { Text("Search name, category or note") }, singleLine = true, shape = RoundedCornerShape(16.dp),
             leadingIcon = { PathIcon(Icons24.SEARCH, MaterialTheme.colorScheme.onSurfaceVariant, 18.dp, 2f) },
         )
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -142,7 +142,11 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
                     ) {
                         Box(Modifier.clip(shape).background(cardColor())) {
                             Column {
-                                ExpenseRow(e, if (sortIdx == 2) "${e.category} · ${LocalDate.parse(e.date).format(DAY_HEADER_FMT)}" else e.category) { editing = e }
+                                ExpenseRow(
+                                    e,
+                                    (if (sortIdx == 2) "${e.category} · ${LocalDate.parse(e.date).format(DAY_HEADER_FMT)}" else e.category) +
+                                        (if (e.note.isNotBlank()) " · ${e.note}" else ""),
+                                ) { editing = e }
                                 if (i < n - 1) HorizontalDivider(Modifier.padding(start = 72.dp), color = MaterialTheme.colorScheme.outlineVariant)
                             }
                         }

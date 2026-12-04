@@ -66,6 +66,8 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
     var unaccounted by rememberSaveable { mutableStateOf(false) }
     // who will pay it back (optional, only with Unaccounted); recent names are offered as one-tap chips
     var owedBy by rememberSaveable { mutableStateOf("") }
+    // an optional note for this entry, e.g. "airport ride"; searchable in Entries
+    var note by rememberSaveable { mutableStateOf("") }
     val allUnaccounted by vm.unaccounted.collectAsStateWithLifecycle()
     val recentOwed = remember(allUnaccounted) {
         allUnaccounted.sortedByDescending { it.createdAt }.map { it.owedBy }.filter { it.isNotBlank() }.distinct().take(4)
@@ -81,7 +83,7 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
             good.isEmpty() -> notify("Type something like “coffee 4.50”", null)
             good.size < parsed.size -> notify("Some items need an amount", null)
             else -> {
-                val made = vm.add(parsed, date, unaccounted, owedBy)
+                val made = vm.add(parsed, date, unaccounted, owedBy, note)
                 tick()
                 onDismiss()
                 notify(
@@ -135,6 +137,12 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
                     )
                 }
                 if (good.size > 1) Text("Total ${money(good.sumOf { it.amount })}", Modifier.padding(top = 4.dp), fontWeight = FontWeight.SemiBold)
+                Gap(8)
+                OutlinedTextField(
+                    value = note, onValueChange = { note = it.take(100) },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(16.dp),
+                    label = { Text("Note (optional)") }, placeholder = { Text("e.g. airport ride") },
+                )
             }
 
             Gap(14)
@@ -183,7 +191,7 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
                     settings.presets.forEach { p ->
                         SuggestionChip(
                             onClick = {
-                                val made = vm.addPreset(p, date, unaccounted, owedBy)
+                                val made = vm.addPreset(p, date, unaccounted, owedBy, note)
                                 tick()
                                 onDismiss()
                                 notify(

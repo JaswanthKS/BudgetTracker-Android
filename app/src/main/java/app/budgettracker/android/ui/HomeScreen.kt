@@ -256,7 +256,10 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
             recent.forEachIndexed { i, e ->
                 Box(Modifier.clip(groupShape(i, recent.size)).background(cardColor())) {
                     Column {
-                        ExpenseRow(e, "${e.category} · ${dateChipLabel(LocalDate.parse(e.date), today)}") { editing = e }
+                        ExpenseRow(
+                            e,
+                            "${e.category} · ${dateChipLabel(LocalDate.parse(e.date), today)}" + (if (e.note.isNotBlank()) " · ${e.note}" else ""),
+                        ) { editing = e }
                         if (i < recent.size - 1) HorizontalDivider(Modifier.padding(start = 72.dp), color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }

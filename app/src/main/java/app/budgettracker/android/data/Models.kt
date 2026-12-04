@@ -21,6 +21,8 @@ data class Expense(
     val owedBy: String = "",
     /** true once [owedBy] has paid it back */
     val settled: Boolean = false,
+    /** a short free-text note, e.g. "airport ride"; searchable */
+    val note: String = "",
 ) {
     val month: String get() = date.take(7)
 
@@ -28,6 +30,7 @@ data class Expense(
         val m = mutableMapOf<String, Any>("id" to id, "d" to date, "n" to name, "a" to amount, "c" to category, "t" to createdAt)
         if (income) m["k"] = "in" else if (unaccounted) m["k"] = "un"
         if (owedBy.isNotBlank()) { m["ow"] = owedBy; if (settled) m["ws"] = true }
+        if (note.isNotBlank()) m["nt"] = note
         return m
     }
 
@@ -52,6 +55,7 @@ data class Expense(
                 unaccounted = m["k"] == "un",
                 owedBy = (m["ow"] as? String)?.trim()?.take(30).orEmpty(),
                 settled = m["ws"] == true,
+                note = (m["nt"] as? String)?.trim()?.take(100).orEmpty(),
             )
         }
     }
