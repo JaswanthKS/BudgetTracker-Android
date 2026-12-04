@@ -115,7 +115,7 @@ private class PresetRow(name: String, amount: String) {
 }
 
 @Composable
-fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
+fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "main", onStartPageUsed: () -> Unit = {}) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val user by vm.user.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -142,7 +142,9 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify) {
         }
     }
 
-    var page by rememberSaveable { mutableStateOf("main") }
+    var page by rememberSaveable { mutableStateOf(startPage) }
+    // the shortcut is used once; the next visit to Settings starts at the list again
+    androidx.compose.runtime.LaunchedEffect(Unit) { onStartPageUsed() }
     androidx.activity.compose.BackHandler(enabled = page != "main") { page = "main" }
     val activity = context as Activity
     fun refreshWidget() { scope.launch { runCatching { BudgetWidget().updateAll(context) } } }

@@ -1,7 +1,11 @@
 package app.budgettracker.android.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +30,7 @@ import app.budgettracker.android.data.Auth
 import kotlinx.coroutines.launch
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -86,8 +91,9 @@ private fun deltaText(f: Figure): Pair<String, Boolean>? {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
-fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpenProfile: () -> Unit = {}) {
+fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpenProfile: () -> Unit = {}, onEditButtons: () -> Unit = {}) {
     val items by vm.items.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val syncError by vm.syncError.collectAsStateWithLifecycle()
@@ -105,6 +111,7 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
     var goalToFund by remember { mutableStateOf<Goal?>(null) }
     var editing by remember { mutableStateOf<Expense?>(null) }
     val today = rememberToday()
+    val tick = rememberTick()
     val figs = remember(items, today) { headlineFigures(items, today) }
     val month = figs[2]
     val b = remember(items, settings.budget, settings.recurring, today) { budgetStatus(items, settings.budget, today, settings.recurring) }
@@ -191,6 +198,45 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
                     }
                 }
             }
+        }
+
+        // ---------- quick add: the person's one-tap buttons ----------
+        if (settings.presets.isNotEmpty()) {
+            Gap(10)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Quick add", Modifier.weight(1f).padding(start = 4.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = onEditButtons) { Text("Edit") }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                settings.presets.forEach { p ->
+                    val shape = RoundedCornerShape(50)
+                    Surface(
+                        modifier = Modifier.clip(shape).combinedClickable(
+                            onClick = {
+                                val made = vm.addPreset(p, today)
+                                tick()
+                                notify("Added ${p.name} · ${money(p.amount)}" + (vm.limitWarning(made)?.let { " · $it" } ?: "")) { vm.remove(made) }
+                            },
+                            // press and hold: kept out of the budget and totals
+                            onLongClick = {
+                                val made = vm.addPreset(p, today, unaccounted = true)
+                                tick()
+                                notify("Added ${p.name} · ${money(p.amount)} · unaccounted") { vm.remove(made) }
+                            },
+                        ),
+                        shape = shape, color = cardColor(),
+                    ) {
+                        Text(
+                            "${p.name} · ${money(p.amount)}", Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
+                            fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                        )
+                    }
+                }
+            }
+            Text(
+                "Tap to add today. Press and hold to add as unaccounted.",
+                Modifier.padding(start = 4.dp, top = 8.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         // ---------- recent ----------

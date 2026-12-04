@@ -98,6 +98,8 @@ fun BudgetApp(vm: BudgetViewModel = viewModel()) {
 private fun MainScaffold(vm: BudgetViewModel) {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var showAdd by rememberSaveable { mutableStateOf(false) }
+    // which Settings page to open when Settings is entered from Home ("main" = the usual list)
+    var settingsStart by rememberSaveable { mutableStateOf("main") }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val loaded by vm.loaded.collectAsStateWithLifecycle()
@@ -140,10 +142,13 @@ private fun MainScaffold(vm: BudgetViewModel) {
                     label = "tab",
                 ) { t ->
                     when (t) {
-                        Tab.HOME -> HomeScreen(vm, notify, onSeeAll = { tab = Tab.ENTRIES }, onOpenProfile = { tab = Tab.SETTINGS })
+                        Tab.HOME -> HomeScreen(
+                            vm, notify, onSeeAll = { tab = Tab.ENTRIES }, onOpenProfile = { tab = Tab.SETTINGS },
+                            onEditButtons = { settingsStart = "budget"; tab = Tab.SETTINGS },
+                        )
                         Tab.ENTRIES -> EntriesScreen(vm, notify)
                         Tab.INSIGHTS -> InsightsScreen(vm)
-                        Tab.SETTINGS -> SettingsScreen(vm, notify)
+                        Tab.SETTINGS -> SettingsScreen(vm, notify, startPage = settingsStart, onStartPageUsed = { settingsStart = "main" })
                     }
                 }
             }
