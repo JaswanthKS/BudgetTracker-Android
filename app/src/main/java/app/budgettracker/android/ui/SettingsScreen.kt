@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import app.budgettracker.android.data.Alerts
 import app.budgettracker.android.data.Reminder
+import app.budgettracker.android.data.Weekly
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import app.budgettracker.android.data.Cur
@@ -732,6 +733,26 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     androidx.compose.material3.Switch(checked = Alerts.limits, onCheckedChange = { turnAlert("limits", it) })
+                }
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                val weeklyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+                    if (ok) Weekly.set(context, true)
+                    else notify("Notifications are turned off for Budget Tracker in your phone's settings", null)
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Weekly summary", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text(if (Weekly.enabled) "Sunday at 6 PM: how your week went" else "Off", fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    androidx.compose.material3.Switch(checked = Weekly.enabled, onCheckedChange = { on ->
+                        val needsPermission = android.os.Build.VERSION.SDK_INT >= 33 &&
+                            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) !=
+                            android.content.pm.PackageManager.PERMISSION_GRANTED
+                        if (!on) Weekly.set(context, false)
+                        else if (needsPermission) weeklyLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        else Weekly.set(context, true)
+                    })
                 }
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {

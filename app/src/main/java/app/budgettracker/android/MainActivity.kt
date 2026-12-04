@@ -5,6 +5,7 @@ import app.budgettracker.android.ui.LockScreen
 import app.budgettracker.android.ui.AppLock
 import app.budgettracker.android.data.Alerts
 import app.budgettracker.android.data.Reminder
+import app.budgettracker.android.data.Weekly
 import android.os.SystemClock
 import app.budgettracker.android.data.CurrencyPref
 import android.graphics.Color
@@ -46,6 +47,8 @@ class MainActivity : FragmentActivity() {
         Reminder.schedule(this)
         Alerts.load(this)
         Alerts.schedule(this)
+        Weekly.load(this)
+        Weekly.schedule(this)
         // long-press the app icon for "Add expense"; it opens straight to the add sheet
         runCatching {
             val add = ShortcutInfoCompat.Builder(this, "add_expense")

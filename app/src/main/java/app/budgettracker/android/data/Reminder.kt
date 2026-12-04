@@ -114,5 +114,7 @@ class ReminderBootReceiver : BroadcastReceiver() {
         Reminder.schedule(context)
         Alerts.load(context)
         Alerts.schedule(context)
+        Weekly.load(context)
+        Weekly.schedule(context)
     }
 }

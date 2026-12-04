@@ -26,6 +26,7 @@ import app.budgettracker.android.data.dueCharges
 import app.budgettracker.android.data.money
 import app.budgettracker.android.data.Repo
 import app.budgettracker.android.data.Settings
+import app.budgettracker.android.data.Weekly
 import app.budgettracker.android.data.decodeBackup
 import app.budgettracker.android.data.encodeBackup
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,6 +94,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                     )
                     runCatching { BudgetWidget().updateAll(getApplication<Application>()) }
                     if (ready) runCatching { Alerts.saveSnapshot(getApplication<Application>(), s, items) }
+                    if (ready) runCatching { Weekly.saveSnapshot(getApplication<Application>(), items) }
                 }
         }
     }
