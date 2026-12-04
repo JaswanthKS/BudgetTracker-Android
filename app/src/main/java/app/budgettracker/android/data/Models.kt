@@ -17,12 +17,17 @@ data class Expense(
     val income: Boolean = false,
     /** true for spending the person chose to keep out of the budget and every total (e.g. reimbursed trips) */
     val unaccounted: Boolean = false,
+    /** who will pay this back (only for unaccounted spending); empty when nobody owes it */
+    val owedBy: String = "",
+    /** true once [owedBy] has paid it back */
+    val settled: Boolean = false,
 ) {
     val month: String get() = date.take(7)
 
     fun toMap(): Map<String, Any> {
         val m = mutableMapOf<String, Any>("id" to id, "d" to date, "n" to name, "a" to amount, "c" to category, "t" to createdAt)
         if (income) m["k"] = "in" else if (unaccounted) m["k"] = "un"
+        if (owedBy.isNotBlank()) { m["ow"] = owedBy; if (settled) m["ws"] = true }
         return m
     }
 
@@ -45,6 +50,8 @@ data class Expense(
                 createdAt = (m["t"] as? Number)?.toLong() ?: 0L,
                 income = m["k"] == "in",
                 unaccounted = m["k"] == "un",
+                owedBy = (m["ow"] as? String)?.trim()?.take(30).orEmpty(),
+                settled = m["ws"] == true,
             )
         }
     }

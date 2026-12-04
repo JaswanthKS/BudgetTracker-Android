@@ -64,6 +64,12 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
     val date = pickedDate?.let { LocalDate.parse(it) } ?: today
     // spending kept out of the budget and every total; switches back off for each new entry
     var unaccounted by rememberSaveable { mutableStateOf(false) }
+    // who will pay it back (optional, only with Unaccounted); recent names are offered as one-tap chips
+    var owedBy by rememberSaveable { mutableStateOf("") }
+    val allUnaccounted by vm.unaccounted.collectAsStateWithLifecycle()
+    val recentOwed = remember(allUnaccounted) {
+        allUnaccounted.sortedByDescending { it.createdAt }.map { it.owedBy }.filter { it.isNotBlank() }.distinct().take(4)
+    }
     val yesterday = today.minusDays(1)
     val parsed = remember(text, settings) { parseEntry(text, settings.presets, settings.learn) }
     val good = remember(parsed) { parsed.filter { it.ok } }
@@ -75,7 +81,7 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
             good.isEmpty() -> notify("Type something like “coffee 4.50”", null)
             good.size < parsed.size -> notify("Some items need an amount", null)
             else -> {
-                val made = vm.add(parsed, date, unaccounted)
+                val made = vm.add(parsed, date, unaccounted, owedBy)
                 tick()
                 onDismiss()
                 notify(
@@ -139,6 +145,20 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (unaccounted) {
+                Gap(8)
+                OutlinedTextField(
+                    value = owedBy, onValueChange = { owedBy = it.take(30) },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(16.dp),
+                    label = { Text("Who will pay you back? (optional)") }, placeholder = { Text("e.g. Ravi") },
+                )
+                if (recentOwed.isNotEmpty()) {
+                    Gap(6)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        recentOwed.forEach { n -> SuggestionChip(onClick = { owedBy = n }, label = { Text(n) }) }
+                    }
+                }
+            }
 
             Gap(14)
             Text("When", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -163,7 +183,7 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
                     settings.presets.forEach { p ->
                         SuggestionChip(
                             onClick = {
-                                val made = vm.addPreset(p, date, unaccounted)
+                                val made = vm.addPreset(p, date, unaccounted, owedBy)
                                 tick()
                                 onDismiss()
                                 notify(

@@ -466,24 +466,37 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
             val monthUn = remember(unaccounted, today) {
                 unaccounted.inRange(monthStart, today.plusDays(1)).sortedWith(compareByDescending<Expense> { it.date }.thenByDescending { it.createdAt })
             }
+            // money other people still owe you, from any month
+            val owedOpen = remember(unaccounted) { unaccounted.filter { it.owedBy.isNotBlank() && !it.settled } }
+            val owedEarlier = remember(owedOpen, today) { owedOpen.filter { it.date < monthStart.toString() }.sortedByDescending { it.date } }
+            val paidBack = { e: Expense ->
+                val done = vm.setSettled(e, true)
+                notify("${e.owedBy} paid back ${money(e.amount)}") { vm.setSettled(done, false) }
+            }
+            val removeIt = { e: Expense ->
+                vm.remove(listOf(e))
+                notify("Removed ${e.name}") { vm.restore(listOf(e)) }
+            }
             AppCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BlockTitle("Unaccounted this month", Modifier.weight(1f))
                     Text(money(monthUn.sumOf { it.amount }), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, style = Tnum)
                 }
+                if (owedOpen.isNotEmpty()) {
+                    Text("Owed to you: ${money(owedOpen.sumOf { it.amount })}", Modifier.padding(top = 4.dp), fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                    Text(owedOpen.groupBy { it.owedBy }.map { (n, l) -> "$n ${money(l.sumOf { it.amount })}" }.joinToString(" · "),
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (monthUn.isEmpty()) {
-                    Text("Nothing unaccounted this month.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Nothing unaccounted this month.", Modifier.padding(top = 6.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    monthUn.forEach { e ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("${e.name} · ${Period.DAY.longLabel(LocalDate.parse(e.date))}", Modifier.weight(1f), fontSize = 14.sp)
-                            Text(money(e.amount), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, style = Tnum)
-                            TextButton(onClick = {
-                                vm.remove(listOf(e))
-                                notify("Removed ${e.name}") { vm.restore(listOf(e)) }
-                            }) { Text("✕") }
-                        }
-                    }
+                    monthUn.forEach { e -> UnaccountedRow(e, { paidBack(e) }, { removeIt(e) }) }
+                }
+                if (owedEarlier.isNotEmpty()) {
+                    Text("Still owed from earlier", Modifier.padding(top = 10.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    owedEarlier.forEach { e -> UnaccountedRow(e, { paidBack(e) }, { removeIt(e) }) }
                 }
                 Text("Not counted in your budget or totals.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
             }
@@ -542,5 +555,23 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
                 notify(if (amount > 0) "Added ${money(amount)} to ${g.name}" else "Took ${money(-amount)} from ${g.name}", null)
             },
         )
+    }
+}
+
+/** One unaccounted entry: what it was, who owes it (if anyone), the amount, and its buttons. */
+@Composable
+private fun UnaccountedRow(e: Expense, onPaidBack: () -> Unit, onRemove: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
+            Text("${e.name} · ${Period.DAY.longLabel(LocalDate.parse(e.date))}", fontSize = 14.sp)
+            if (e.owedBy.isNotBlank()) Text(
+                if (e.settled) "${e.owedBy} paid you back" else "${e.owedBy} owes you",
+                fontSize = 12.sp,
+                color = if (e.settled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+            )
+        }
+        Text(money(e.amount), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, style = Tnum)
+        if (e.owedBy.isNotBlank() && !e.settled) TextButton(onClick = onPaidBack) { Text("Paid back") }
+        TextButton(onClick = onRemove) { Text("✕") }
     }
 }
