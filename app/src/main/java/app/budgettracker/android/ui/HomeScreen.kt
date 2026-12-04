@@ -66,6 +66,7 @@ import app.budgettracker.android.data.effectiveBudget
 import app.budgettracker.android.data.headlineFigures
 import app.budgettracker.android.data.inRange
 import app.budgettracker.android.data.limitStatuses
+import app.budgettracker.android.data.noSpendStreak
 import app.budgettracker.android.data.money
 import app.budgettracker.android.data.moneyShort
 import app.budgettracker.android.data.sumRange
@@ -117,6 +118,7 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
     val tick = rememberTick()
     val figs = remember(items, today) { headlineFigures(items, today) }
     val month = figs[2]
+    val streak = remember(items, today) { noSpendStreak(items, today) }
     // this month's budget: the usual one (or one set just for this month) plus anything carried over
     val thisMonth = YearMonth.from(today)
     val budgetNow = remember(items, settings, today) { effectiveBudget(settings, items, thisMonth) }
@@ -205,6 +207,11 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
                     }
                 }
             }
+            if (streak.current >= 1) Text(
+                "No-spend streak: ${streak.current} day${if (streak.current > 1) "s" else ""}" +
+                    (if (streak.thisMonth > streak.current) " · ${streak.thisMonth} this month" else ""),
+                Modifier.padding(top = 10.dp), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary,
+            )
         }
 
         // ---------- quick add: the person's one-tap buttons ----------
