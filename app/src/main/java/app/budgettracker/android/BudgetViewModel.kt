@@ -207,9 +207,17 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         repo?.add(back)
     }
 
+    /** Saves an edited entry. If it was switched to or from unaccounted, it moves to the other list. */
     fun update(old: Expense, new: Expense) {
         if (old == new) return
-        _items.value = _items.value.map { if (it.id == old.id) new else it }
+        if (old.unaccounted == new.unaccounted) {
+            if (new.unaccounted) _unaccounted.value = _unaccounted.value.map { if (it.id == old.id) new else it }
+            else _items.value = _items.value.map { if (it.id == old.id) new else it }
+        } else {
+            _items.value = _items.value.filterNot { it.id == old.id }
+            _unaccounted.value = _unaccounted.value.filterNot { it.id == old.id }
+            put(listOf(new))
+        }
         repo?.replace(listOf(old to new))
     }
 

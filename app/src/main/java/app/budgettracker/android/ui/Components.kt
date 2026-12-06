@@ -23,6 +23,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -81,7 +82,7 @@ fun dateChipLabel(d: LocalDate, today: LocalDate): String = when (d) {
     else -> app.budgettracker.android.data.Period.DAY.longLabel(d)
 }
 
-/** Edit name, amount, date or category of one entry, or delete it. */
+/** Edit name, amount, date, category or unaccounted of one entry, or delete it. */
 @Composable
 fun EditExpenseDialog(
     expense: Expense,
@@ -95,6 +96,8 @@ fun EditExpenseDialog(
     var date by remember { mutableStateOf(LocalDate.parse(expense.date)) }
     var category by remember { mutableStateOf(expense.category) }
     var note by remember { mutableStateOf(expense.note) }
+    var unaccounted by remember { mutableStateOf(expense.unaccounted) }
+    var owedBy by remember { mutableStateOf(expense.owedBy) }
     val amt = amount.toDoubleOrNull()
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -116,14 +119,33 @@ fun EditExpenseDialog(
                 if (category != expense.category)
                     Text("Every “${name.trim()}” will use this category from now on.", fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!expense.income) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Unaccounted")
+                            Text("Not counted in your budget or totals", fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = unaccounted, onCheckedChange = { unaccounted = it })
+                    }
+                    if (unaccounted)
+                        OutlinedTextField(owedBy, { owedBy = it.take(30) }, label = { Text("Who will pay you back? (optional)") }, singleLine = true)
+                }
             }
         },
         confirmButton = {
             TextButton(
                 enabled = amt != null && amt > 0 && name.isNotBlank(),
                 onClick = {
-                    onSave(expense.copy(name = name.trim(), amount = round2(amt ?: expense.amount), date = date.toString(), category = category, note = note.trim()),
-                        category != expense.category)
+                    val owed = if (unaccounted) owedBy.trim() else ""
+                    onSave(
+                        expense.copy(
+                            name = name.trim(), amount = round2(amt ?: expense.amount), date = date.toString(), category = category,
+                            note = note.trim(), unaccounted = unaccounted, owedBy = owed,
+                            settled = expense.settled && owed.isNotEmpty() && owed == expense.owedBy,
+                        ),
+                        category != expense.category,
+                    )
                 },
             ) { Text("Save") }
         },

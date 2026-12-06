@@ -510,12 +510,12 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
                 if (monthUn.isEmpty()) {
                     Text("Nothing unaccounted this month.", Modifier.padding(top = 6.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    monthUn.forEach { e -> UnaccountedRow(e, { paidBack(e) }, { removeIt(e) }) }
+                    monthUn.forEach { e -> UnaccountedRow(e, { editing = e }, { paidBack(e) }, { removeIt(e) }) }
                 }
                 if (owedEarlier.isNotEmpty()) {
                     Text("Still owed from earlier", Modifier.padding(top = 10.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    owedEarlier.forEach { e -> UnaccountedRow(e, { paidBack(e) }, { removeIt(e) }) }
+                    owedEarlier.forEach { e -> UnaccountedRow(e, { editing = e }, { paidBack(e) }, { removeIt(e) }) }
                 }
                 Text("Not counted in your budget or totals.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
             }
@@ -577,10 +577,10 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
     }
 }
 
-/** One unaccounted entry: what it was, who owes it (if anyone), the amount, and its buttons. */
+/** One unaccounted entry: what it was, who owes it (if anyone), the amount, and its buttons. Tap the row to edit it. */
 @Composable
-private fun UnaccountedRow(e: Expense, onPaidBack: () -> Unit, onRemove: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+private fun UnaccountedRow(e: Expense, onEdit: () -> Unit, onPaidBack: () -> Unit, onRemove: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onEdit), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
             Text("${e.name} · ${Period.DAY.longLabel(LocalDate.parse(e.date))}", fontSize = 14.sp)
             if (e.owedBy.isNotBlank()) Text(
