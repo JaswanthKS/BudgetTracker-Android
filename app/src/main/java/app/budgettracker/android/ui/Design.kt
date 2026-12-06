@@ -255,7 +255,13 @@ fun EditEntryHost(vm: BudgetViewModel, notify: Notify, editing: Expense?, onClos
             if (catChanged) {
                 val n = vm.learn(updated.name, updated.category)
                 notify("${updated.name} is now always ${updated.category}" + if (n > 0) " · fixed $n past" else "", null)
-            } else notify("Saved") { vm.update(updated, e) }
+            } else notify(
+                when {
+                    updated.unaccounted && !e.unaccounted -> "Marked unaccounted · not in your budget"
+                    !updated.unaccounted && e.unaccounted -> "Counted in your budget again"
+                    else -> "Saved"
+                },
+            ) { vm.update(updated, e) }
             onClose()
         },
         onDelete = {
