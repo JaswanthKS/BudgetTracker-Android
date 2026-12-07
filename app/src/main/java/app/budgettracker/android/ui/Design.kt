@@ -99,6 +99,20 @@ object Icons24 {
     const val CHEVRON = "M9 6l6 6-6 6"
     const val CALENDAR = "M5 6h14v14H5z M5 10h14 M9 3v4 M15 3v4"
     const val SEARCH = "M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14z M20 20l-4-4"
+    const val CHECK = "M5 12l5 5L20 7"
+    const val BELL = "M6 9a6 6 0 0 1 12 0c0 6 2.5 8 2.5 8h-17S6 15 6 9z M10.5 20.5a1.7 1.7 0 0 0 3 0"
+    const val RECEIPT = "M6 3h12v18l-3-2-3 2-3-2-3 2V3z M9 8h6 M9 12h6"
+    const val TARGET = "M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18z M12 16a4 4 0 1 0 0-8a4 4 0 0 0 0 8z M12 12h.01"
+    const val WEEK = "M5 6h14v14H5z M5 10h14 M9 3v4 M15 3v4 M8.5 14h7"
+    const val LOCK = "M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3"
+    const val WALLET = "M4 7a2 2 0 0 1 2-2h12v3 M4 7v11a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2z M16.5 14.5h.01"
+    const val TAG = "M4 12V5a1 1 0 0 1 1-1h7l8 8-8 8z M8 8h.01"
+    const val GLOBE = "M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18z M3 12h18 M12 3a14 14 0 0 1 0 18 M12 3a14 14 0 0 0 0 18"
+    const val SWAP = "M7 4L3 8l4 4 M3 8h14 M17 20l4-4-4-4 M21 16H7"
+    const val PALETTE = "M12 21a9 9 0 1 1 9-9c0 2.5-2 3.6-3.6 3.6h-1.8a1.8 1.8 0 0 0-1.3 3A1.6 1.6 0 0 1 12 21z M7.5 11h.01 M12 7.5h.01 M16.5 11h.01"
+    const val DOWNLOAD = "M12 4v11 M7.5 10.5L12 15l4.5-4.5 M5 20h14"
+    const val HELP = "M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18z M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7 M12 17h.01"
+    const val LOGOUT = "M9 20H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h4 M15.5 16.5L20 12l-4.5-4.5 M20 12H9"
 }
 
 private class CatStyle(val path: String, val color: Color)
@@ -135,9 +149,10 @@ fun CategoryTile(category: String, size: Dp = 42.dp) {
     // on a sky the tile is a light chip with the category color as the icon, so it reads on any blue
     val ink = if (onSky) lerp(st.color, Color.Black, 0.15f)
         else if (isDarkAppearance()) lerp(st.color, Color.White, 0.25f) else lerp(st.color, Color.Black, 0.2f)
+    // Material 3 Expressive: every category gets its own shape (scalloped, clover, sunny, rounded square, circle)
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(size * 0.3f))
-            .background(if (onSky) Color.White.copy(alpha = 0.9f) else st.color.copy(alpha = 0.16f)),
+        Modifier.size(size).clip(shapeFor(category))
+            .background(if (onSky) Color.White.copy(alpha = 0.9f) else st.color.copy(alpha = if (isDarkAppearance()) 0.24f else 0.18f)),
         contentAlignment = Alignment.Center,
     ) { PathIcon(st.path, ink, size * 0.52f) }
 }
@@ -182,7 +197,7 @@ fun SkyBackdrop(sky: Sky, modifier: Modifier = Modifier) {
 
 @Composable
 fun AppCard(modifier: Modifier = Modifier, padding: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = cardColor()) {
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = cardColor()) {
         Column(Modifier.padding(padding), content = content)
     }
 }
@@ -190,15 +205,21 @@ fun AppCard(modifier: Modifier = Modifier, padding: Dp = 16.dp, content: @Compos
 /** Big, quiet heading for a block of the page. */
 @Composable
 fun BlockTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+    Text(text, modifier, fontSize = 18.sp, fontWeight = FontWeight.Bold)
 }
 
-/** Corner shape for row [i] of [n] when rows are stacked into one rounded block. */
+/**
+ * Corner shape for row [i] of [n] in a segmented list: big rounded ends, small corners between rows
+ * (the rows sit 3 dp apart, Material 3 Expressive style).
+ */
 fun groupShape(i: Int, n: Int): RoundedCornerShape {
-    val top = if (i == 0) 22.dp else 0.dp
-    val bottom = if (i == n - 1) 22.dp else 0.dp
+    val top = if (i == 0) 24.dp else 6.dp
+    val bottom = if (i == n - 1) 24.dp else 6.dp
     return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
 }
+
+/** Space between rows of a segmented list. */
+val SegmentGap = 3.dp
 
 /** A small tappable box that opens a menu: label on top, current choice below. */
 @Composable

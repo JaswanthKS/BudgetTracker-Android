@@ -92,7 +92,7 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        Text("Entries", Modifier.padding(start = 24.dp, top = 20.dp), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        PageTitle("Entries", Modifier.padding(start = 24.dp, top = 20.dp))
         OutlinedTextField(
             query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp),
             placeholder = { Text("Search name, category or note") }, singleLine = true, shape = RoundedCornerShape(16.dp),
@@ -103,10 +103,10 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
             FilterDropdown("Category", categoryOptions, catIdx.coerceIn(0, categoryOptions.lastIndex), { catIdx = it }, Modifier.weight(1.3f))
             FilterDropdown("Sort", SORTS, sortIdx, { sortIdx = it }, Modifier.weight(0.95f))
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !showUn, onClick = { showUn = false }, label = { Text("Counted") })
-            FilterChip(selected = showUn, onClick = { showUn = true }, label = { Text("Unaccounted") })
-        }
+        ConnectedButtonGroup(
+            listOf("Counted", "Unaccounted"), if (showUn) 1 else 0, { showUn = it == 1 },
+            Modifier.padding(horizontal = 20.dp).padding(top = 10.dp), height = 42.dp, fontSize = 13,
+        )
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.Bottom) {
             Text("${shown.size} ${if (showUn) "unaccounted " else ""}entr${if (shown.size == 1) "y" else "ies"}", Modifier.weight(1f), fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -139,6 +139,8 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
                     })
                     SwipeToDismissBox(
                         state = dismiss,
+                        // segmented list: rows sit a little apart
+                        modifier = Modifier.padding(bottom = if (i < n - 1) SegmentGap else 0.dp),
                         enableDismissFromStartToEnd = false,
                         backgroundContent = {
                             if (dismiss.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
@@ -150,20 +152,17 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
                         },
                     ) {
                         Box(Modifier.clip(shape).background(cardColor())) {
-                            Column {
-                                ExpenseRow(
-                                    e,
-                                    (if (sortIdx == 2) "${e.category} · ${LocalDate.parse(e.date).format(DAY_HEADER_FMT)}" else e.category) +
-                                        (if (e.owedBy.isNotBlank()) (if (e.settled) " · ${e.owedBy} paid back" else " · ${e.owedBy} owes you") else "") +
-                                        (if (e.note.isNotBlank()) " · ${e.note}" else ""),
-                                ) { editing = e }
-                                if (i < n - 1) HorizontalDivider(Modifier.padding(start = 72.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                            }
+                            ExpenseRow(
+                                e,
+                                (if (sortIdx == 2) "${e.category} · ${LocalDate.parse(e.date).format(DAY_HEADER_FMT)}" else e.category) +
+                                    (if (e.owedBy.isNotBlank()) (if (e.settled) " · ${e.owedBy} paid back" else " · ${e.owedBy} owes you") else "") +
+                                    (if (e.note.isNotBlank()) " · ${e.note}" else ""),
+                            ) { editing = e }
                         }
                     }
                 }
             }
-            item { Box(Modifier.padding(bottom = 96.dp)) }
+            item { BottomSpace() }
         }
     }
 

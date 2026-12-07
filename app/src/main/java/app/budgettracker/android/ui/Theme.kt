@@ -98,6 +98,12 @@ object Appearance {
     /** The last color picked in the custom picker (kept even when a preset is selected). */
     var custom by mutableStateOf(Color(0xFF8B7CFF))
         private set
+    /** Material You: colors taken from the phone's wallpaper (Android 12 and newer). */
+    var dynamic by mutableStateOf(false)
+        private set
+
+    /** Wallpaper colors exist on Android 12 (API 31) and newer. */
+    val dynamicAvailable: Boolean get() = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
 
     fun shades(): Shades = if (accent == Accent.CUSTOM) shadesFor(custom) else Shades(accent.light, accent.dark)
 
@@ -107,6 +113,8 @@ object Appearance {
         accent = runCatching { Accent.valueOf(p.getString("accent", null)!!) }.getOrDefault(Accent.VIOLET)
         if (p.contains("custom")) custom = Color(p.getInt("custom", 0))
         sky = p.getString("sky", null)?.let { n -> Sky.entries.firstOrNull { it.name == n } }
+        // people who never changed the look get their wallpaper colors; anyone who picked an accent keeps it
+        dynamic = dynamicAvailable && p.getBoolean("dynamic", !p.contains("accent"))
     }
 
     /** Choose a sky theme (or null to go back to the normal look). */
@@ -115,14 +123,18 @@ object Appearance {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("sky", value?.name ?: "").apply()
     }
 
-    fun set(context: Context, mode: ThemeMode = this.mode, accent: Accent = this.accent, custom: Color = this.custom) {
+    fun set(
+        context: Context, mode: ThemeMode = this.mode, accent: Accent = this.accent, custom: Color = this.custom,
+        dynamic: Boolean = this.dynamic,
+    ) {
         this.mode = mode
         this.accent = accent
         this.custom = custom
+        this.dynamic = dynamic && dynamicAvailable
         this.sky = null // choosing a mode or accent goes back to the normal look
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("mode", mode.name).putString("accent", accent.name).putInt("custom", custom.toArgb())
-            .putString("sky", "")
+            .putString("sky", "").putBoolean("dynamic", this.dynamic)
             .apply()
     }
 
@@ -130,6 +142,9 @@ object Appearance {
     fun storedDarkShade(context: Context): Color {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         Sky.entries.firstOrNull { it.name == p.getString("sky", null) }?.let { return it.widgetAccent }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+            p.getBoolean("dynamic", !p.contains("accent"))
+        ) return Color(context.getColor(android.R.color.system_accent1_200))
         val a = runCatching { Accent.valueOf(p.getString("accent", null)!!) }.getOrDefault(Accent.VIOLET)
         return if (a == Accent.CUSTOM && p.contains("custom")) shadesFor(Color(p.getInt("custom", 0))).dark else a.dark
     }
@@ -149,9 +164,20 @@ private fun onColor(c: Color) = if (c.luminance() > 0.42f) Color(0xFF111111) els
 
 private fun hueDistance(a: Float, b: Float): Float { val d = kotlin.math.abs(a - b) % 360f; return if (d > 180f) 360f - d else d }
 
+/** A second, related accent (the hue turned a little), so cards and buttons aren't all one color. */
+private fun tertiaryOf(p: Color, dark: Boolean): Color {
+    val hsv = hsvOf(p)
+    val h = (hsv[0] + 55f) % 360f
+    return if (dark) Color.hsv(h, hsv[1].coerceIn(0.35f, 0.7f), hsv[2].coerceAtLeast(0.8f))
+    else Color.hsv(h, hsv[1].coerceIn(0.45f, 0.85f), hsv[2].coerceIn(0.35f, 0.6f))
+}
+
 private fun lightScheme(p: Color, error: Color, bgOverride: Color? = null, ink: Color = Color(0xFF141416)): ColorScheme {
     val bg = bgOverride ?: Color(0xFFF4F4F7) // soft grey page; cards are white (see cardColor)
+    val t = tertiaryOf(p, false)
     return lightColorScheme(
+        tertiary = t, onTertiary = onColor(t),
+        tertiaryContainer = lerp(bg, t, 0.18f), onTertiaryContainer = lerp(t, Black, 0.6f),
         primary = p, onPrimary = onColor(p),
         primaryContainer = lerp(bg, p, 0.13f), onPrimaryContainer = lerp(p, Black, 0.55f),
         secondaryContainer = lerp(bg, p, 0.28f), onSecondaryContainer = lerp(p, Black, 0.55f),
@@ -168,7 +194,10 @@ private fun lightScheme(p: Color, error: Color, bgOverride: Color? = null, ink: 
 private fun darkScheme(p: Color, black: Boolean, error: Color, bgOverride: Color? = null): ColorScheme {
     val bg = bgOverride ?: if (black) Black else Color(0xFF121214)
     fun up(step: Float) = lerp(bg, White, step)
+    val t = tertiaryOf(p, true)
     return darkColorScheme(
+        tertiary = t, onTertiary = onColor(t),
+        tertiaryContainer = lerp(bg, t, 0.28f), onTertiaryContainer = White,
         primary = p, onPrimary = onColor(p),
         primaryContainer = lerp(bg, p, if (black) 0.20f else 0.24f), onPrimaryContainer = White,
         secondaryContainer = lerp(bg, p, 0.35f), onSecondaryContainer = White,
@@ -211,7 +240,19 @@ fun BudgetTheme(content: @Composable () -> Unit) {
         dark -> Color(0xFFE0A33A)
         else -> Color(0xFFC08A1E)
     }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val wallpaper: ColorScheme? =
+        if (sky == null && Appearance.dynamic && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            if (!dark) androidx.compose.material3.dynamicLightColorScheme(context)
+            else androidx.compose.material3.dynamicDarkColorScheme(context).let { d ->
+                if (Appearance.mode == ThemeMode.BLACK) d.copy(
+                    background = Black, surface = Black, surfaceContainerLowest = Black,
+                    surfaceContainerLow = lerp(Black, d.surfaceContainerLow, 0.6f),
+                ) else d
+            }
+        } else null
     val scheme = when {
+        wallpaper != null -> wallpaper.copy(error = error)
         sky != null && sky.dark -> darkScheme(primary, false, error, sky.stops.last())
         sky != null -> lightScheme(primary, error, sky.stops[1], Color(0xFF0F1B3D))
         !dark -> lightScheme(primary, error)

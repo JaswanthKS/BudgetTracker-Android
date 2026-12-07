@@ -529,33 +529,45 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
             AppCard {
         // ---------- appearance (saved on this phone) ----------
         SectionTitle("Appearance")
-        Gap(8)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ThemeMode.entries.forEach { m ->
-                FilterChip(
-                    selected = Appearance.mode == m,
-                    onClick = { Appearance.set(context, mode = m) },
-                    label = { Text(m.label) },
+        if (Appearance.dynamicAvailable) {
+            Gap(8)
+            // Material You: colors from the wallpaper
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SettingIcon(Icons24.PALETTE, MaterialTheme.colorScheme.primary)
+                Column(Modifier.weight(1f)) {
+                    Text("Wallpaper colors", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Material You: the app takes its colors from your wallpaper", fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                androidx.compose.material3.Switch(
+                    checked = Appearance.dynamic && Appearance.sky == null,
+                    onCheckedChange = { Appearance.set(context, dynamic = it); refreshWidget() },
                 )
             }
         }
+        Gap(12)
+        ConnectedButtonGroup(
+            ThemeMode.entries.map { it.label }, ThemeMode.entries.indexOf(Appearance.mode),
+            { Appearance.set(context, mode = ThemeMode.entries[it]) },
+            height = 44.dp, fontSize = 13,
+        )
         Gap(12)
         var showPicker by remember { mutableStateOf(false) }
         val dark = isDarkAppearance()
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Accent.presets.forEach { a ->
-                val chosen = Appearance.accent == a
+                val chosen = Appearance.accent == a && !Appearance.dynamic
                 val grow by animateFloatAsState(if (chosen) 1.12f else 1f, spring(Spring.DampingRatioMediumBouncy), label = "accent")
                 Box(
                     Modifier.size(40.dp).scale(grow).clip(CircleShape)
                         .background(if (dark) a.dark else a.light)
                         .border(if (chosen) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                        .clickable { Appearance.set(context, accent = a); refreshWidget() },
+                        .clickable { Appearance.set(context, accent = a, dynamic = false); refreshWidget() },
                     contentAlignment = Alignment.Center,
                 ) { if (chosen) Text("✓", color = MaterialTheme.colorScheme.onPrimary, fontSize = 16.sp) }
             }
             // custom: a rainbow ring, filled with the picked color once it's in use
-            val customOn = Appearance.accent == Accent.CUSTOM
+            val customOn = Appearance.accent == Accent.CUSTOM && !Appearance.dynamic
             val growC by animateFloatAsState(if (customOn) 1.12f else 1f, spring(Spring.DampingRatioMediumBouncy), label = "custom")
             Box(
                 Modifier.size(40.dp).scale(growC).clip(CircleShape)
@@ -578,13 +590,14 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
             onDismiss = { showPicker = false },
             onPick = { c ->
                 showPicker = false
-                Appearance.set(context, accent = Accent.CUSTOM, custom = c)
+                Appearance.set(context, accent = Accent.CUSTOM, custom = c, dynamic = false)
                 refreshWidget()
             },
         )
         Text(
             Appearance.sky?.let { "Sky: ${it.label}. Pick a mode or accent above to go back to the normal look." }
-                ?: "Accent: ${Appearance.accent.label}. Black mode uses true black, which saves battery on OLED screens.",
+                ?: (if (Appearance.dynamic) "Colors: from your wallpaper. Pick an accent to use your own color instead."
+                else "Accent: ${Appearance.accent.label}.") + " Black mode uses true black, which saves battery on OLED screens.",
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         Gap(16)
         SectionTitle("Skies")
@@ -725,28 +738,33 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
             Gap(12)
         }
         else -> Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-            Text("Settings", Modifier.padding(start = 4.dp, top = 20.dp), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            PageTitle("Settings", Modifier.padding(start = 4.dp, top = 20.dp))
             Gap(14)
-            // ----- profile card -----
-            AppCard(Modifier.clickable { page = "profile" }) {
+            // ----- profile card (tonal, Material 3 Expressive) -----
+            val hc = heroColors()
+            HeroCard(Modifier.clip(RoundedCornerShape(32.dp)).clickable { page = "profile" }, padding = 16.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     val shown = ProfilePrefs.name.ifBlank { user?.displayName?.substringBefore(' ').orEmpty() }
-                    Avatar(user?.photoUrl?.toString(), shown.firstOrNull() ?: user?.email?.firstOrNull() ?: '?')
+                    Avatar(user?.photoUrl?.toString(), shown.firstOrNull() ?: user?.email?.firstOrNull() ?: '?', 52.dp)
                     Column(Modifier.weight(1f)) {
-                        Text(shown.ifBlank { "Your profile" }, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Text(user?.email ?: "Signed in with Google", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        Text(shown.ifBlank { "Your profile" }, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = hc.content)
+                        Text(user?.email ?: "Signed in with Google", fontSize = 13.sp, color = hc.soft, maxLines = 1)
                     }
-                    PathIcon(Icons24.CHEVRON, MaterialTheme.colorScheme.onSurfaceVariant, 16.dp, 2.2f)
+                    PathIcon(Icons24.CHEVRON, hc.content, 18.dp, 2.2f)
                 }
             }
-            Gap(12)
-            // ----- quick switches -----
-            AppCard(padding = 0.dp) {
+            // ----- quick switches, as a segmented list with icons -----
+            SettingsHeader("Alerts and security")
+            Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
                 val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
                     if (ok) Reminder.set(context, enabled = true)
                     else notify("Notifications are turned off for Budget Tracker in your phone's settings", null)
                 }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().clip(groupShape(0, 5)).background(cardColor()).padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    SettingIcon(Icons24.BELL, MaterialTheme.colorScheme.primary)
                     Column(Modifier.weight(1f)) {
                         Text("Daily reminder", fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         val at = java.time.LocalTime.of(Reminder.hour, Reminder.minute).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a"))
@@ -765,7 +783,6 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
                         else Reminder.set(context, enabled = true)
                     })
                 }
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 var pendingAlert by remember { mutableStateOf("") }
                 val alertsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
                     if (ok) { if (pendingAlert == "bills") Alerts.setBills(context, true) else Alerts.setLimits(context, true) }
@@ -778,7 +795,11 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
                     if (on && needsPermission) { pendingAlert = kind; alertsLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
                     else if (kind == "bills") Alerts.setBills(context, on) else Alerts.setLimits(context, on)
                 }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().clip(groupShape(1, 5)).background(cardColor()).padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    SettingIcon(Icons24.RECEIPT, MaterialTheme.colorScheme.tertiary)
                     Column(Modifier.weight(1f)) {
                         Text("Bill alerts", fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         Text(if (Alerts.bills) "A morning heads-up when a bill is due today or tomorrow" else "Off", fontSize = 13.sp,
@@ -786,8 +807,11 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
                     }
                     androidx.compose.material3.Switch(checked = Alerts.bills, onCheckedChange = { turnAlert("bills", it) })
                 }
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().clip(groupShape(2, 5)).background(cardColor()).padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    SettingIcon(Icons24.TARGET, LocalCaution.current)
                     Column(Modifier.weight(1f)) {
                         Text("Limit alerts", fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         Text(if (Alerts.limits) "A morning heads-up when a category reaches 80% or 100% of its limit" else "Off", fontSize = 13.sp,
@@ -795,12 +819,15 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
                     }
                     androidx.compose.material3.Switch(checked = Alerts.limits, onCheckedChange = { turnAlert("limits", it) })
                 }
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 val weeklyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
                     if (ok) Weekly.set(context, true)
                     else notify("Notifications are turned off for Budget Tracker in your phone's settings", null)
                 }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().clip(groupShape(3, 5)).background(cardColor()).padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    SettingIcon(Icons24.WEEK, MaterialTheme.colorScheme.primary)
                     Column(Modifier.weight(1f)) {
                         Text("Weekly summary", fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         Text(if (Weekly.enabled) "Sunday at 6 PM: how your week went" else "Off", fontSize = 13.sp,
@@ -815,8 +842,11 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
                         else Weekly.set(context, true)
                     })
                 }
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().clip(groupShape(4, 5)).background(cardColor()).padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    SettingIcon(Icons24.LOCK, MaterialTheme.colorScheme.tertiary)
                     Column(Modifier.weight(1f)) {
                         Text("App lock", fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         Text("Ask for fingerprint or screen lock to open", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -839,27 +869,40 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
                 Triple("Categories", if (settings.customCategories.isEmpty() && settings.learn.isEmpty()) "Add your own" else "${settings.customCategories.size} yours", "categories"),
                 Triple("Currency and region", CurrencyPref.current.code, "currency"),
                 Triple("Currency converter", "Daily rates", "converter"),
-                Triple("Appearance", Appearance.sky?.label ?: Appearance.mode.label, "appearance"),
+                Triple("Appearance", Appearance.sky?.label ?: if (Appearance.dynamic) "Wallpaper colors" else Appearance.mode.label, "appearance"),
                 Triple("Data and backup", "Export, restore", "data"),
                 Triple("Help and feedback", "v${BuildConfig.VERSION_NAME}", "help"),
             )
-            AppCard(padding = 0.dp) {
+            SettingsHeader("Manage")
+            val pageIcons = mapOf(
+                "budget" to Icons24.WALLET, "categories" to Icons24.TAG, "currency" to Icons24.GLOBE, "converter" to Icons24.SWAP,
+                "appearance" to Icons24.PALETTE, "data" to Icons24.DOWNLOAD, "help" to Icons24.HELP,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
                 rows.forEachIndexed { i, (title, value, key) ->
-                    Row(Modifier.fillMaxWidth().clickable { page = key }.padding(horizontal = 16.dp).height(56.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(title, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Row(Modifier.fillMaxWidth().clip(groupShape(i, rows.size)).background(cardColor()).clickable { page = key }
+                        .padding(horizontal = 14.dp).height(64.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SettingIcon(
+                            pageIcons[key] ?: Icons24.CHEVRON,
+                            if (i % 2 == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
+                        )
+                        Text(title, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Text(value, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         PathIcon(Icons24.CHEVRON, MaterialTheme.colorScheme.onSurfaceVariant, 16.dp, 2.2f)
                     }
-                    if (i < rows.size - 1) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
             Gap(12)
-            AppCard(Modifier.clickable { scope.launch { Auth.signOut(activity) } }, padding = 0.dp) {
-                Text("Sign out", Modifier.padding(horizontal = 16.dp).padding(vertical = 17.dp), fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.error)
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(cardColor())
+                    .clickable { scope.launch { Auth.signOut(activity) } }.padding(horizontal = 14.dp).height(64.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SettingIcon(Icons24.LOGOUT, MaterialTheme.colorScheme.error)
+                Text("Sign out", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
             }
-            Gap(100) // room for the floating bar
+            BottomSpace() // room for the floating bar
         }
     }
     }
@@ -894,9 +937,18 @@ private fun sendFeedback(context: android.content.Context) {
 private fun SubPage(title: String, onBack: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         TextButton(onClick = onBack, Modifier.padding(top = 8.dp)) { Text("‹ Settings") }
-        Text(title, Modifier.padding(start = 4.dp), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        PageTitle(title, Modifier.padding(start = 4.dp))
         Gap(14)
         content()
-        Gap(100) // room for the floating bar
+        BottomSpace() // room for the floating bar
     }
+}
+
+/** Small accent-colored label above a group of settings. */
+@Composable
+private fun SettingsHeader(text: String) {
+    Text(
+        text.uppercase(), Modifier.padding(start = 8.dp, top = 20.dp, bottom = 8.dp),
+        fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.primary,
+    )
 }

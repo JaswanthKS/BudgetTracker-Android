@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -56,12 +57,18 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 
 /** Tap to open a list of categories. */
 @Composable
-fun CategoryPicker(current: String, onPick: (String) -> Unit, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+fun CategoryPicker(
+    current: String, onPick: (String) -> Unit, color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    chip: Boolean = false,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         Text(
-            "$current ▾", color = color, fontSize = 14.sp,
-            modifier = Modifier.clickable { open = true }.padding(vertical = 4.dp, horizontal = 2.dp),
+            "$current ▾", color = color, fontSize = if (chip) 12.sp else 14.sp,
+            fontWeight = if (chip) FontWeight.SemiBold else FontWeight.Normal,
+            modifier = if (chip) Modifier.padding(top = 4.dp).clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.12f))
+                .clickable { open = true }.padding(vertical = 4.dp, horizontal = 10.dp)
+            else Modifier.clickable { open = true }.padding(vertical = 4.dp, horizontal = 2.dp),
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Categories.names.forEach { c ->
@@ -205,10 +212,14 @@ data class Bar(val key: LocalDate, val label: String, val value: Double)
 
 /** Simple column chart; tap a column to select that period. */
 @Composable
-fun BarChart(bars: List<Bar>, selected: LocalDate, onSelect: (LocalDate) -> Unit, valueLabel: (Double) -> String) {
+fun BarChart(
+    bars: List<Bar>, selected: LocalDate, onSelect: (LocalDate) -> Unit, valueLabel: (Double) -> String,
+    barColor: Color = MaterialTheme.colorScheme.primary,
+    idleColor: Color = MaterialTheme.colorScheme.secondaryContainer,
+) {
     val max = (bars.maxOfOrNull { it.value } ?: 0.0).coerceAtLeast(1.0)
-    val on = MaterialTheme.colorScheme.primary
-    val off = MaterialTheme.colorScheme.secondaryContainer
+    val on = barColor
+    val off = idleColor
     Column {
         Row(
             Modifier.fillMaxWidth().height(160.dp),
@@ -229,12 +240,13 @@ fun BarChart(bars: List<Bar>, selected: LocalDate, onSelect: (LocalDate) -> Unit
                     Box(
                         Modifier.fillMaxWidth()
                             .fillMaxHeight((b.value / max * 0.82).toFloat().coerceAtLeast(0.012f))
-                            .background(if (isSel) on else if (b.value <= 0) off.copy(alpha = 0.35f) else off, RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)),
+                            // rounded pill bars (Material 3 Expressive)
+                            .background(if (isSel) on else if (b.value <= 0) off.copy(alpha = off.alpha * 0.35f) else off, RoundedCornerShape(50)),
                     )
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
+        Gap(2)
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             bars.forEachIndexed { i, b ->
                 val isSel = b.key == selected

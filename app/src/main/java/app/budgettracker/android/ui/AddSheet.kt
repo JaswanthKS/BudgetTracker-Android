@@ -1,6 +1,9 @@
 package app.budgettracker.android.ui
 
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -104,39 +107,55 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
     ) {
         Column(Modifier.padding(bottom = 12.dp).navigationBarsPadding().imePadding()) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-            Text("Add spending", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Gap(12)
-            OutlinedTextField(
+            Text("Add spending", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp)
+            Text("Type one or more. They're sorted for you.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Gap(14)
+            val fieldFill = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+            androidx.compose.material3.TextField(
                 value = text, onValueChange = { text = it },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 placeholder = { Text("coffee 4.50, groceries 32") },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 textStyle = androidx.compose.ui.text.TextStyle(fontSize = 18.sp),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { submit() }),
+                colors = androidx.compose.material3.TextFieldDefaults.colors(
+                    focusedContainerColor = fieldFill, unfocusedContainerColor = fieldFill,
+                    focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                    unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                ),
             )
 
             // what the app understood
             if (parsed.isNotEmpty()) {
-                Gap(12)
-                parsed.forEach { p ->
-                    if (p.ok) Row(
-                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        CategoryTile(p.category, 36.dp)
-                        Column(Modifier.weight(1f)) {
-                            Text(p.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                            CategoryPicker(p.category, { c ->
-                                vm.learn(p.name, c); notify("${p.name} is now always $c", null)
-                            }, MaterialTheme.colorScheme.primary)
-                        }
-                        Text(money(p.amount), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, style = Tnum)
-                    } else Text(
-                        "“${p.raw}” needs an amount", Modifier.padding(vertical = 6.dp),
-                        fontSize = 14.sp, color = MaterialTheme.colorScheme.error,
-                    )
+                Gap(14)
+                Text(
+                    "${good.size} item${if (good.size == 1) "" else "s"} found", Modifier.padding(start = 4.dp, bottom = 8.dp),
+                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                // a segmented list: one rounded row per item
+                Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
+                    parsed.forEachIndexed { i, p ->
+                        if (p.ok) Row(
+                            Modifier.fillMaxWidth().clip(groupShape(i, parsed.size))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.06f))
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            CategoryTile(p.category, 40.dp)
+                            Column(Modifier.weight(1f)) {
+                                Text(p.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                CategoryPicker(p.category, { c ->
+                                    vm.learn(p.name, c); notify("${p.name} is now always $c", null)
+                                }, MaterialTheme.colorScheme.primary, chip = true)
+                            }
+                            Text(money(p.amount), fontSize = 16.sp, fontWeight = FontWeight.Bold, style = Tnum)
+                        } else Text(
+                            "“${p.raw}” needs an amount", Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
+                            fontSize = 14.sp, color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
                 if (good.size > 1) Text("Total ${money(good.sumOf { it.amount })}", Modifier.padding(top = 4.dp), fontWeight = FontWeight.SemiBold)
                 Gap(8)
@@ -148,12 +167,35 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
             }
 
             Gap(14)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FilterChip(selected = unaccounted, onClick = { unaccounted = !unaccounted }, label = { Text("Unaccounted") })
-                if (unaccounted) Text(
-                    "Not counted in your budget or totals",
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Text("When", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Gap(6)
+            val other = date != today && date != yesterday
+            ConnectedButtonGroup(
+                listOf("Yesterday", "Today", if (other) dateChipLabel(date, today) else "Pick date"),
+                when { date == today -> 1; date == yesterday -> 0; else -> 2 },
+                { i ->
+                    when (i) {
+                        0 -> { pickedDate = yesterday.toString() }
+                        1 -> { pickedDate = null }
+                        else -> { pickDate(context, date) { pickedDate = if (it == LocalDate.now()) null else it.toString() } }
+                    }
+                },
+                fontSize = 13,
+            )
+
+            Gap(14)
+            // keep it out of the budget: a switch row instead of a chip
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.06f))
+                    .clickable { unaccounted = !unaccounted }.padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Don’t count in budget", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Saves it as unaccounted", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                androidx.compose.material3.Switch(checked = unaccounted, onCheckedChange = { unaccounted = it })
             }
             if (unaccounted) {
                 Gap(8)
@@ -168,21 +210,6 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
                         recentOwed.forEach { n -> SuggestionChip(onClick = { owedBy = n }, label = { Text(n) }) }
                     }
                 }
-            }
-
-            Gap(14)
-            Text("When", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Gap(6)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(selected = date == today, onClick = { pickedDate = null }, label = { Text("Today") })
-                FilterChip(selected = date == yesterday, onClick = { pickedDate = yesterday.toString() }, label = { Text("Yesterday") })
-                val other = date != today && date != yesterday
-                FilterChip(
-                    selected = other,
-                    onClick = { pickDate(context, date) { pickedDate = if (it == LocalDate.now()) null else it.toString() } },
-                    label = { Text(if (other) dateChipLabel(date, today) else "Pick date") },
-                    leadingIcon = { PathIcon(Icons24.CALENDAR, MaterialTheme.colorScheme.onSurface, 16.dp, 2f) },
-                )
             }
 
             if (settings.presets.isNotEmpty()) {
@@ -211,12 +238,15 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
             // outside the scrolling part, so it is always visible above the keyboard
             Button(
                 onClick = { submit() },
-                modifier = Modifier.padding(horizontal = 20.dp).padding(top = 12.dp).fillMaxWidth().height(56.dp),
-                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.padding(horizontal = 20.dp).padding(top = 12.dp).fillMaxWidth().height(58.dp),
+                shape = RoundedCornerShape(50),
             ) {
+                PathIcon(Icons24.PLUS, MaterialTheme.colorScheme.onPrimary, 20.dp, 2.4f)
                 Text(
-                    if (date == today) "Add" else "Add to ${dateChipLabel(date, today)}",
-                    fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                    (if (good.size > 1) "  Add ${good.size} items" else "  Add") +
+                        (if (date == today) "" else " to ${dateChipLabel(date, today)}") +
+                        (if (good.isNotEmpty()) " · ${money(good.sumOf { it.amount })}" else ""),
+                    fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                 )
             }
         }
