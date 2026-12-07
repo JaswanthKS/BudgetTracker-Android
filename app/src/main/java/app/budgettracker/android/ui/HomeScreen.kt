@@ -107,6 +107,7 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
     var showIncomeDialog by remember { mutableStateOf(false) }
     // remembered on this phone, so it stays as the person left it
     val unPrefs = LocalContext.current.applicationContext.getSharedPreferences("home", android.content.Context.MODE_PRIVATE)
+    var unMonthsBack by remember { mutableStateOf(0) }
     var showUnaccounted by remember { mutableStateOf(unPrefs.getBoolean("showUnaccounted", false)) }
     var showProfile by remember { mutableStateOf(false) }
     var showRewind by remember { mutableStateOf(false) }
@@ -482,9 +483,14 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
         // ---------- unaccounted (hidden unless switched on) ----------
         if (showUnaccounted) {
             Gap(22)
-            val monthUn = remember(unaccounted, today) {
-                unaccounted.inRange(monthStart, today.plusDays(1)).sortedWith(compareByDescending<Expense> { it.date }.thenByDescending { it.createdAt })
+            // which month the card shows: 0 = this month, 1 = last month, ...
+            val unStart = monthStart.minusMonths(unMonthsBack.toLong())
+            val unEnd = if (unMonthsBack == 0) today.plusDays(1) else unStart.plusMonths(1)
+            val monthUn = remember(unaccounted, unStart, unEnd) {
+                unaccounted.inRange(unStart, unEnd).sortedWith(compareByDescending<Expense> { it.date }.thenByDescending { it.createdAt })
             }
+            val oldest = remember(unaccounted) { unaccounted.minOfOrNull { it.date } }
+            val canGoBack = oldest != null && oldest < unStart.toString()
             // money other people still owe you, from any month
             val owedOpen = remember(unaccounted) { unaccounted.filter { it.owedBy.isNotBlank() && !it.settled } }
             val owedEarlier = remember(owedOpen, today) { owedOpen.filter { it.date < monthStart.toString() }.sortedByDescending { it.date } }
@@ -498,21 +504,30 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
             }
             AppCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BlockTitle("Unaccounted this month", Modifier.weight(1f))
+                    BlockTitle(
+                        when (unMonthsBack) { 0 -> "Unaccounted this month"; 1 -> "Unaccounted last month"; else -> "Unaccounted" },
+                        Modifier.weight(1f),
+                    )
                     Text(money(monthUn.sumOf { it.amount }), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, style = Tnum)
                 }
-                if (owedOpen.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { unMonthsBack++ }, enabled = canGoBack) { Text("‹ Earlier") }
+                    Text(Period.MONTH.longLabel(unStart), Modifier.weight(1f), fontSize = 13.sp, textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick = { unMonthsBack-- }, enabled = unMonthsBack > 0) { Text("Later ›") }
+                }
+                if (unMonthsBack == 0 && owedOpen.isNotEmpty()) {
                     Text("Owed to you: ${money(owedOpen.sumOf { it.amount })}", Modifier.padding(top = 4.dp), fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                     Text(owedOpen.groupBy { it.owedBy }.map { (n, l) -> "$n ${money(l.sumOf { it.amount })}" }.joinToString(" · "),
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (monthUn.isEmpty()) {
-                    Text("Nothing unaccounted this month.", Modifier.padding(top = 6.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (unMonthsBack == 0) "Nothing unaccounted this month." else "Nothing unaccounted in ${Period.MONTH.longLabel(unStart)}.", Modifier.padding(top = 6.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     monthUn.forEach { e -> UnaccountedRow(e, { editing = e }, { paidBack(e) }, { removeIt(e) }) }
                 }
-                if (owedEarlier.isNotEmpty()) {
+                if (unMonthsBack == 0 && owedEarlier.isNotEmpty()) {
                     Text("Still owed from earlier", Modifier.padding(top = 10.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     owedEarlier.forEach { e -> UnaccountedRow(e, { editing = e }, { paidBack(e) }, { removeIt(e) }) }

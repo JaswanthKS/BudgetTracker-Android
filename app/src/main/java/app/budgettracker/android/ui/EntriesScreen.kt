@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -46,10 +47,13 @@ private val SORTS = listOf("Newest", "Oldest", "Largest")
 private class Section(val key: String, val title: String, val total: Double, val list: List<Expense>)
 
 @OptIn(ExperimentalMaterial3Api::class)
-/** Every entry, grouped by day. Search, pick a period or category, or sort by size. Tap one to edit. */
+/** Every entry, grouped by day. Search, pick a period or category, or sort by size. Tap one to edit. The Unaccounted chip switches to spending kept out of the budget. */
 @Composable
 fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
-    val items by vm.items.collectAsStateWithLifecycle()
+    val counted by vm.items.collectAsStateWithLifecycle()
+    val unaccounted by vm.unaccounted.collectAsStateWithLifecycle()
+    var showUn by rememberSaveable { mutableStateOf(false) }
+    val items = if (showUn) unaccounted else counted
     var query by rememberSaveable { mutableStateOf("") }
     var periodIdx by rememberSaveable { mutableStateOf(0) }
     var catIdx by rememberSaveable { mutableStateOf(0) }
@@ -99,15 +103,20 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
             FilterDropdown("Category", categoryOptions, catIdx.coerceIn(0, categoryOptions.lastIndex), { catIdx = it }, Modifier.weight(1.3f))
             FilterDropdown("Sort", SORTS, sortIdx, { sortIdx = it }, Modifier.weight(0.95f))
         }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = !showUn, onClick = { showUn = false }, label = { Text("Counted") })
+            FilterChip(selected = showUn, onClick = { showUn = true }, label = { Text("Unaccounted") })
+        }
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.Bottom) {
-            Text("${shown.size} entr${if (shown.size == 1) "y" else "ies"}", Modifier.weight(1f), fontSize = 14.sp,
+            Text("${shown.size} ${if (showUn) "unaccounted " else ""}entr${if (shown.size == 1) "y" else "ies"}", Modifier.weight(1f), fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(money(total), fontSize = 20.sp, fontWeight = FontWeight.Bold, style = Tnum)
         }
         if (sections.isEmpty()) EmptyState(
             if (items.isEmpty()) Icons24.PLUS else Icons24.SEARCH,
-            if (items.isEmpty()) "No entries yet" else "Nothing matches",
-            if (items.isEmpty()) "Tap + and type something like “coffee 4.50”." else "Try another period or category, or clear the search.",
+            if (items.isEmpty()) (if (showUn) "No unaccounted spending" else "No entries yet") else "Nothing matches",
+            if (items.isEmpty()) (if (showUn) "Turn on Unaccounted when adding or editing an entry to keep it out of your budget." else "Tap + and type something like “coffee 4.50”.")
+            else "Try another period or category, or clear the search.",
         )
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
             sections.forEach { s ->
@@ -145,6 +154,7 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
                                 ExpenseRow(
                                     e,
                                     (if (sortIdx == 2) "${e.category} · ${LocalDate.parse(e.date).format(DAY_HEADER_FMT)}" else e.category) +
+                                        (if (e.owedBy.isNotBlank()) (if (e.settled) " · ${e.owedBy} paid back" else " · ${e.owedBy} owes you") else "") +
                                         (if (e.note.isNotBlank()) " · ${e.note}" else ""),
                                 ) { editing = e }
                                 if (i < n - 1) HorizontalDivider(Modifier.padding(start = 72.dp), color = MaterialTheme.colorScheme.outlineVariant)
