@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import app.budgettracker.android.data.Auth
 import kotlinx.coroutines.launch
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -132,99 +133,109 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(greeting() + if (name.isNotBlank()) ", $name" else "", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Your spending", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                PageTitle(today.month.getDisplayName(TextStyle.FULL, Locale.US))
             }
-            Box(Modifier.clip(CircleShape).clickable { showProfile = true }) {
+            // search lives on the Entries page
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).background(cardColor()).clickable(onClick = onSeeAll),
+                contentAlignment = Alignment.Center,
+            ) { PathIcon(Icons24.SEARCH, MaterialTheme.colorScheme.onSurfaceVariant, 20.dp, 2f) }
+            Box(Modifier.padding(start = 10.dp).clip(CircleShape).clickable { showProfile = true }) {
                 Avatar(user?.photoUrl?.toString(), name.firstOrNull() ?: user?.email?.firstOrNull() ?: '?', 40.dp)
             }
         }
         syncError?.let { Text("Sync problem: $it", color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
         Gap(16)
 
-        // ---------- hero: this month ----------
-        val on = MaterialTheme.colorScheme.onPrimary
-        val heroBase = MaterialTheme.colorScheme.primary
-        val heroFill = Appearance.sky?.let { Brush.linearGradient(listOf(heroBase, lerp(heroBase, it.stops.first(), 0.3f))) } ?: SolidColor(heroBase)
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(heroFill).padding(24.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(today.month.getDisplayName(TextStyle.FULL, Locale.US), fontSize = 14.sp, color = on.copy(alpha = 0.8f))
-                    Text(moneyShort(month.value), fontSize = 40.sp, fontWeight = FontWeight.Bold, color = on, style = Tnum)
-                    if (b != null) {
-                        Text("of ${moneyShort(b.budget)} budget", fontSize = 14.sp, color = on.copy(alpha = 0.8f))
-                        Gap(12)
-                        Box(Modifier.clip(RoundedCornerShape(50)).background(on.copy(alpha = 0.16f)).padding(horizontal = 12.dp, vertical = 6.dp)) {
-                            Text(
-                                if (b.left >= 0) "${moneyShort(b.left)} left · ${b.daysLeft} day${if (b.daysLeft > 1) "s" else ""} to go"
-                                else "${moneyShort(-b.left)} over budget",
-                                fontSize = 13.sp, color = on,
-                            )
-                        }
-                    } else {
-                        val d = deltaText(month)
-                        Text(
-                            if (d != null) "${d.first} vs last month so far" else if (items.isEmpty()) "Nothing spent yet" else "Nothing spent last month",
-                            fontSize = 14.sp, color = on.copy(alpha = 0.8f),
-                        )
-                        Gap(12)
-                        Box(Modifier.clip(RoundedCornerShape(50)).background(on.copy(alpha = 0.16f)).padding(horizontal = 12.dp, vertical = 6.dp)) {
-                            Text("Set a budget in Settings to see a ring", fontSize = 13.sp, color = on)
+        // ---------- hero: this month (Material 3 Expressive: tonal card, wavy progress) ----------
+        val hc = heroColors()
+        HeroCard {
+            Text("Spent this month", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = hc.soft)
+            Text(
+                moneyShort(month.value), fontSize = 46.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5).sp,
+                color = hc.content, style = Tnum, maxLines = 1,
+            )
+            if (b != null) {
+                val pct = (b.spent / b.budget * 100).roundToInt()
+                Text("of ${moneyShort(b.budget)} budget · $pct%", fontSize = 14.sp, color = hc.soft)
+                Gap(14)
+                WavyProgress(
+                    (b.spent / b.budget).toFloat(),
+                    color = if (b.left < 0) MaterialTheme.colorScheme.error else hc.accent,
+                    trackColor = hc.track,
+                )
+                Gap(14)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (b.left >= 0) "${moneyShort(b.left)} left · ${b.daysLeft} day${if (b.daysLeft != 1) "s" else ""}"
+                        else "${moneyShort(-b.left)} over budget",
+                        Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                        color = if (b.left < 0) MaterialTheme.colorScheme.error else hc.content, style = Tnum,
+                    )
+                    if (b.left >= 0 && b.daysLeft > 0) {
+                        Box(Modifier.clip(RoundedCornerShape(50)).background(hc.content.copy(alpha = 0.10f)).padding(horizontal = 12.dp, vertical = 6.dp)) {
+                            Text("≈ ${moneyShort(b.perDay)} / day", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = hc.content, style = Tnum)
                         }
                     }
                 }
-                if (b != null) {
-                    val frac = (b.spent / b.budget).toFloat().coerceIn(0f, 1f)
-                    val ring = if (b.left < 0) Color(0xFFFF9E8F) else Color(0xFFFFC857)
-                    Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
-                        Canvas(Modifier.size(104.dp)) {
-                            val w = 10.dp.toPx()
-                            val inset = w / 2
-                            val sz = Size(size.width - w, size.height - w)
-                            drawArc(on.copy(alpha = 0.25f), 0f, 360f, false, Offset(inset, inset), sz, style = Stroke(w))
-                            drawArc(ring, -90f, 360f * frac, false, Offset(inset, inset), sz, style = Stroke(w, cap = StrokeCap.Round))
-                        }
-                        Text("${(b.spent / b.budget * 100).roundToInt()}%", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = on, style = Tnum)
-                    }
+            } else {
+                val d = deltaText(month)
+                Text(
+                    if (d != null) "${d.first} vs last month so far" else if (items.isEmpty()) "Nothing spent yet" else "Nothing spent last month",
+                    fontSize = 14.sp, color = hc.soft,
+                )
+                Gap(12)
+                Box(Modifier.clip(RoundedCornerShape(50)).background(hc.content.copy(alpha = 0.10f)).padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    Text("Set a budget in Settings to see your progress", fontSize = 13.sp, color = hc.content)
                 }
             }
         }
 
-        // ---------- today / week / year ----------
-        Gap(12)
-        AppCard(padding = 16.dp) {
-            Row {
-                listOf(figs[0], figs[1], figs[3]).forEachIndexed { i, f ->
-                    if (i > 0) Box(Modifier.padding(horizontal = 12.dp).width(1.dp).height(52.dp).background(MaterialTheme.colorScheme.outlineVariant))
-                    Column(Modifier.weight(1f)) {
-                        Text(f.label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        Text(moneyShort(f.value), fontSize = 19.sp, fontWeight = FontWeight.SemiBold, style = Tnum, maxLines = 1)
-                        // only say "up/down" when there is something to compare and something spent
-                        val d = if (f.value < 0.005) null else deltaText(f)
-                        if (d != null) Text(
-                            d.first, fontSize = 12.sp, maxLines = 1, fontWeight = FontWeight.Medium,
-                            color = if (d.first == "same") MaterialTheme.colorScheme.onSurfaceVariant
-                            else if (d.second) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                        )
-                    }
+        // ---------- today / week / year: three tonal tiles ----------
+        Gap(10)
+        val onSky = Appearance.sky != null
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(figs[0], figs[1], figs[3]).forEachIndexed { i, f ->
+                val cs = MaterialTheme.colorScheme
+                val (fill, ink) = when {
+                    onSky -> cardColor() to cs.onSurface
+                    i == 0 -> cs.secondaryContainer to cs.onSecondaryContainer
+                    i == 1 -> cs.tertiaryContainer to cs.onTertiaryContainer
+                    else -> cardColor() to cs.onSurface
+                }
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).background(fill).padding(horizontal = 14.dp, vertical = 14.dp)) {
+                    Text(f.label, fontSize = 12.sp, color = ink.copy(alpha = 0.78f), maxLines = 1)
+                    Text(moneyShort(f.value), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = ink, style = Tnum, maxLines = 1, softWrap = false)
+                    // only say "up/down" when there is something to compare and something spent
+                    val d = if (f.value < 0.005) null else deltaText(f)
+                    if (d != null) Text(
+                        d.first, fontSize = 12.sp, maxLines = 1, fontWeight = FontWeight.SemiBold,
+                        color = if (d.second && d.first != "same") cs.error else ink.copy(alpha = 0.78f),
+                    )
                 }
             }
-            if (streak.current >= 1) Text(
-                "No-spend streak: ${streak.current} day${if (streak.current > 1) "s" else ""}" +
-                    (if (streak.thisMonth > streak.current) " · ${streak.thisMonth} this month" else ""),
-                Modifier.padding(top = 10.dp), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary,
-            )
+        }
+        if (streak.current >= 1) {
+            Gap(8)
+            Box(Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)).padding(horizontal = 14.dp, vertical = 7.dp)) {
+                Text(
+                    "No-spend streak: ${streak.current} day${if (streak.current > 1) "s" else ""}" +
+                        (if (streak.thisMonth > streak.current) " · ${streak.thisMonth} this month" else ""),
+                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
 
         // ---------- quick add: the person's one-tap buttons ----------
         if (settings.presets.isNotEmpty()) {
             Gap(10)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Quick add", Modifier.weight(1f).padding(start = 4.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Quick add", Modifier.weight(1f).padding(start = 4.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 TextButton(onClick = onEditButtons) { Text("Edit") }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 settings.presets.forEach { p ->
-                    val shape = RoundedCornerShape(50)
+                    val shape = RoundedCornerShape(16.dp)
                     Surface(
                         modifier = Modifier.clip(shape).combinedClickable(
                             onClick = {
@@ -239,12 +250,15 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
                                 notify("Added ${p.name} · ${money(p.amount)} · unaccounted") { vm.remove(made) }
                             },
                         ),
-                        shape = shape, color = cardColor(),
+                        shape = shape,
+                        color = if (Appearance.sky != null) cardColor() else MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = if (Appearance.sky != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSecondaryContainer,
                     ) {
-                        Text(
-                            "${p.name} · ${money(p.amount)}", Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
-                            fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-                        )
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(p.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text("  " + money(p.amount), fontSize = 13.sp, maxLines = 1, style = Tnum,
+                                color = LocalContentColor.current.copy(alpha = 0.75f))
+                        }
                     }
                 }
             }
@@ -268,14 +282,13 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
                 TextButton(onClick = onSeeAll) { Text("See all") }
             }
             val recent = remember(items) { items.sortedWith(compareByDescending<Expense> { it.date }.thenByDescending { it.createdAt }).take(5) }
-            recent.forEachIndexed { i, e ->
-                Box(Modifier.clip(groupShape(i, recent.size)).background(cardColor())) {
-                    Column {
+            Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
+                recent.forEachIndexed { i, e ->
+                    Box(Modifier.clip(groupShape(i, recent.size)).background(cardColor())) {
                         ExpenseRow(
                             e,
                             "${e.category} · ${dateChipLabel(LocalDate.parse(e.date), today)}" + (if (e.note.isNotBlank()) " · ${e.note}" else ""),
                         ) { editing = e }
-                        if (i < recent.size - 1) HorizontalDivider(Modifier.padding(start = 72.dp), color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }
@@ -544,7 +557,7 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
                 unPrefs.edit().putBoolean("showUnaccounted", it).apply()
             })
         }
-        Gap(96) // room for the + button
+        BottomSpace() // room for the floating bar and the + button
     }
 
     EditEntryHost(vm, notify, editing) { editing = null }

@@ -107,22 +107,18 @@ fun InsightsScreen(vm: BudgetViewModel) {
     val cmpOptions = listOf("Previous $periodWord", "Same $periodWord last year")
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        Text("Insights", Modifier.padding(start = 4.dp, top = 20.dp), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        PageTitle("Insights", Modifier.padding(start = 4.dp, top = 20.dp))
         Gap(12)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterDropdown("Category", categoryOptions, catIdx.coerceIn(0, categoryOptions.lastIndex), { catIdx = it }, Modifier.weight(1f))
             FilterDropdown("Compare with", cmpOptions, cmpIdx, { cmpIdx = it }, Modifier.weight(1f))
         }
         Gap(8)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Period.entries.forEach { p ->
-                FilterChip(
-                    selected = p == period,
-                    onClick = { period = p; anchorStr = p.start(anchor).toString() },
-                    label = { Text(p.label) },
-                )
-            }
-        }
+        ConnectedButtonGroup(
+            Period.entries.map { it.label }, Period.entries.indexOf(period),
+            { i -> val p = Period.entries[i]; period = p; anchorStr = p.start(anchor).toString() },
+            height = 44.dp, fontSize = 13,
+        )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { anchorStr = period.step(anchor, -1).toString() }) { Text("‹", fontSize = 22.sp) }
             Text(period.longLabel(anchor), Modifier.weight(1f), textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
@@ -130,19 +126,21 @@ fun InsightsScreen(vm: BudgetViewModel) {
             TextButton(onClick = { anchorStr = current.toString() }) { Text("Now") }
         }
 
-        // ---------- headline + chart ----------
-        AppCard {
-            Text((cat ?: "All spending") + " · " + period.longLabel(anchor), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // ---------- headline + chart (tonal hero card) ----------
+        val hc = heroColors()
+        HeroCard {
+            Text((cat ?: "All spending") + " · " + period.longLabel(anchor), fontSize = 13.sp, color = hc.soft)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(money(total), Modifier.weight(1f), fontSize = 34.sp, fontWeight = FontWeight.Bold, style = Tnum)
+                Text(money(total), Modifier.weight(1f), fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp,
+                    color = hc.content, style = Tnum, maxLines = 1)
                 ChangePill(change(total, prevTotal))
             }
             Text(
                 "vs ${money(prevTotal)} in ${period.longLabel(prevStart)}", fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = hc.soft,
             )
             Gap(12)
-            BarChart(bars, anchor, { anchorStr = it.toString() }, ::moneyShort)
+            BarChart(bars, anchor, { anchorStr = it.toString() }, ::moneyShort, barColor = hc.accent, idleColor = hc.track)
             Gap(10)
             // ---------- quick facts ----------
             val byDay = list.groupBy { it.date }.mapValues { (_, v) -> v.sumOf { it.amount } }
@@ -157,7 +155,7 @@ fun InsightsScreen(vm: BudgetViewModel) {
                     byDay.maxByOrNull { it.value }?.let { (d, v) -> add("biggest: ${money(v)} on ${Period.DAY.longLabel(LocalDate.parse(d))}") }
                 }
             }
-            Text(facts.joinToString("  ·  "), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(facts.joinToString("  ·  "), fontSize = 13.sp, color = hc.soft)
         }
 
         // ---------- compare periods ----------
@@ -251,6 +249,7 @@ fun InsightsScreen(vm: BudgetViewModel) {
                 if (i < tops.size - 1) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
-        Gap(24)
+        // room for the floating bar, so the last card never hides behind it
+        BottomSpace()
     }
 }

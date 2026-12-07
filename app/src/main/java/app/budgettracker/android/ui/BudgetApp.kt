@@ -1,6 +1,13 @@
 package app.budgettracker.android.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
@@ -159,9 +166,9 @@ private fun MainScaffold(vm: BudgetViewModel) {
         val density = LocalDensity.current
         val imeHeight = with(density) { WindowInsets.ime.getBottom(density).toDp() }
         val navHeight = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
-        val showFab = loaded && (tab == Tab.HOME || tab == Tab.ENTRIES) && nav.expanded
         val keyboardUp = imeHeight > 0.dp
-        val lift = navHeight + if (showFab) 164.dp else 92.dp
+        // the + button now sits beside the bar, so messages only need to clear one row
+        val lift = navHeight + 92.dp
         val tint = MaterialTheme.colorScheme.primary
         SnackbarHost(
             snackbar,
@@ -180,50 +187,73 @@ private fun MainScaffold(vm: BudgetViewModel) {
             )
         }
 
+        // Floating toolbar (Material 3 Expressive): the tabs in a pill, with the + button beside it on Home and Entries.
+        // While scrolling down the pill folds into one round button; the + button stays.
         val expanded = nav.expanded
-        val fabBottom by animateDpAsState(if (expanded) 92.dp else 20.dp, label = "fab")
-        if (loaded && (tab == Tab.HOME || tab == Tab.ENTRIES)) {
-            FloatingActionButton(
-                onClick = { showAdd = true },
-                shape = RoundedCornerShape(20.dp),
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = fabBottom),
-            ) { PathIcon(Icons24.PLUS, MaterialTheme.colorScheme.onPrimary, 26.dp, 2.4f) }
-        }
-        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
+        val showFab = loaded && (tab == Tab.HOME || tab == Tab.ENTRIES)
+        Row(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().navigationBarsPadding()
+                .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             AnimatedContent(
                 targetState = expanded,
+                modifier = Modifier.weight(1f),
                 transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
                 label = "nav",
             ) { open ->
                 val bar = sheetColor()
                 if (open) {
                     Row(
-                        Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(36.dp)).clip(RoundedCornerShape(36.dp)).background(bar).padding(6.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
+                        Modifier.fillMaxWidth().height(64.dp).shadow(10.dp, RoundedCornerShape(32.dp))
+                            .clip(RoundedCornerShape(32.dp)).background(bar).padding(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Tab.entries.forEach { t ->
                             val sel = t == tab
+                            val grow by animateFloatAsState(if (sel) 2.3f else 1f, label = "navWidth")
+                            val fill by animateColorAsState(
+                                if (sel) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent,
+                                label = "navFill",
+                            )
                             val fg = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                            Column(
-                                Modifier.weight(1f).clip(RoundedCornerShape(28.dp))
-                                    .background(if (sel) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
-                                    .clickable { tab = t }.padding(vertical = 9.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
+                            Row(
+                                Modifier.weight(grow).fillMaxHeight().clip(RoundedCornerShape(26.dp)).background(fill)
+                                    .clickable { tab = t },
+                                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                PathIcon(t.icon, fg, 24.dp, 1.9f)
-                                Text(t.label, fontSize = 11.sp, color = fg, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium)
+                                PathIcon(t.icon, fg, 22.dp, 2f)
+                                AnimatedVisibility(visible = sel) {
+                                    Text(
+                                        t.label, Modifier.padding(start = 6.dp), fontSize = 13.sp, color = fg,
+                                        fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                                    )
+                                }
                             }
                         }
                     }
                 } else {
-                    Box(
-                        Modifier.size(58.dp).shadow(10.dp, CircleShape).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
-                            .clickable { nav.expanded = true },
-                        contentAlignment = Alignment.Center,
-                    ) { PathIcon(tab.icon, MaterialTheme.colorScheme.onPrimary, 24.dp, 1.9f) }
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                        Box(
+                            Modifier.size(58.dp).shadow(10.dp, CircleShape).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
+                                .clickable { nav.expanded = true },
+                            contentAlignment = Alignment.Center,
+                        ) { PathIcon(tab.icon, MaterialTheme.colorScheme.onPrimary, 24.dp, 1.9f) }
+                    }
                 }
+            }
+            if (showFab) {
+                Spacer(Modifier.width(12.dp))
+                val onSky = Appearance.sky != null
+                val fabFill = if (onSky) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiaryContainer
+                val fabInk = if (onSky) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onTertiaryContainer
+                FloatingActionButton(
+                    onClick = { showAdd = true },
+                    shape = RoundedCornerShape(20.dp),
+                    containerColor = fabFill,
+                    contentColor = fabInk,
+                    modifier = Modifier.size(64.dp),
+                ) { PathIcon(Icons24.PLUS, fabInk, 28.dp, 2.4f) }
             }
         }
     }
