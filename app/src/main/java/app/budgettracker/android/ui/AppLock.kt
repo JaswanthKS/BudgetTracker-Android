@@ -52,6 +52,12 @@ object AppLock {
     /** true while the lock screen is showing instead of the app */
     var locked by mutableStateOf(false)
 
+    /**
+     * Set just before the app opens the camera, a picker or Google's Drive "Allow" screen for itself,
+     * so taking a little longer over a receipt photo doesn't lock the app on the way back.
+     */
+    var outForPicker = false
+
     /** Call once at start. Locks right away on a cold start; a rotation (same process) doesn't lock again. */
     fun load(context: Context) {
         if (loaded) return

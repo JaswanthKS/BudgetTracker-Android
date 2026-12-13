@@ -80,13 +80,23 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
     val good = remember(parsed) { parsed.filter { it.ok } }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // optional receipt photos / PDFs; uploaded to the person's Drive as soon as they're picked
+    val receipts = rememberReceiptEditor(vm, emptyList(), Unit)
+
+    /** null when the receipts are ready to save with the entry */
+    fun receiptProblem(): String? = when {
+        receipts.busy -> "Wait a moment, the receipt is still uploading"
+        receipts.hasFailed -> "A receipt didn’t upload. Tap it to try again, or remove it"
+        else -> null
+    }
 
     fun submit() {
         when {
             good.isEmpty() -> notify("Type something like “coffee 4.50”", null)
             good.size < parsed.size -> notify("Some items need an amount", null)
+            receiptProblem() != null -> notify(receiptProblem()!!, null)
             else -> {
-                val made = vm.add(parsed, date, unaccounted, owedBy, note)
+                val made = vm.add(parsed, date, unaccounted, owedBy, note, receipts.receipts)
                 tick()
                 onDismiss()
                 notify(
@@ -164,6 +174,8 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(16.dp),
                     label = { Text("Note (optional)") }, placeholder = { Text("e.g. airport ride") },
                 )
+                Gap(12)
+                ReceiptsField(receipts)
             }
 
             Gap(14)
@@ -220,13 +232,17 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
                     settings.presets.forEach { p ->
                         SuggestionChip(
                             onClick = {
-                                val made = vm.addPreset(p, date, unaccounted, owedBy, note)
-                                tick()
-                                onDismiss()
-                                notify(
-                                    "Added ${p.name} · ${money(p.amount)}" +
-                                        if (unaccounted) " · unaccounted" else (vm.limitWarning(made)?.let { " · $it" } ?: ""),
-                                ) { vm.remove(made) }
+                                val wait = receiptProblem()
+                                if (wait != null) notify(wait, null)
+                                else {
+                                    val made = vm.addPreset(p, date, unaccounted, owedBy, note, receipts.receipts)
+                                    tick()
+                                    onDismiss()
+                                    notify(
+                                        "Added ${p.name} · ${money(p.amount)}" +
+                                            if (unaccounted) " · unaccounted" else (vm.limitWarning(made)?.let { " · $it" } ?: ""),
+                                    ) { vm.remove(made) }
+                                }
                             },
                             label = { Text("${p.name} · ${money(p.amount)}") },
                         )
@@ -238,11 +254,13 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
             // outside the scrolling part, so it is always visible above the keyboard
             Button(
                 onClick = { submit() },
+                enabled = !receipts.busy,
                 modifier = Modifier.padding(horizontal = 20.dp).padding(top = 12.dp).fillMaxWidth().height(58.dp),
                 shape = RoundedCornerShape(50),
             ) {
                 PathIcon(Icons24.PLUS, MaterialTheme.colorScheme.onPrimary, 20.dp, 2.4f)
-                Text(
+                if (receipts.busy) Text("  Uploading receipt…", fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                else Text(
                     (if (good.size > 1) "  Add ${good.size} items" else "  Add") +
                         (if (date == today) "" else " to ${dateChipLabel(date, today)}") +
                         (if (good.isNotEmpty()) " · ${money(good.sumOf { it.amount })}" else ""),

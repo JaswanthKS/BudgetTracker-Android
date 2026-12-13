@@ -250,7 +250,13 @@ fun ExpenseRow(e: Expense, meta: String, modifier: Modifier = Modifier, onClick:
     ) {
         CategoryTile(e.category)
         Column(Modifier.weight(1f)) {
-            Text(e.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(e.name, Modifier.weight(1f, fill = false), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // a small receipt mark when one is attached
+                if (e.receipts.isNotEmpty()) Box(Modifier.padding(start = 6.dp)) {
+                    PathIcon(Icons24.RECEIPT, MaterialTheme.colorScheme.onSurfaceVariant, 14.dp, 2f)
+                }
+            }
             Text(meta, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(money(e.amount), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, style = Tnum)
@@ -268,8 +274,11 @@ fun rememberTick(): () -> Unit {
 @Composable
 fun EditEntryHost(vm: BudgetViewModel, notify: Notify, editing: Expense?, onClose: () -> Unit) {
     val e = editing ?: return
+    // one per entry being edited; uploads that the entry doesn't keep are cleaned up when it closes
+    val receipts = rememberReceiptEditor(vm, e.receipts, e.id)
     EditExpenseDialog(
         expense = e,
+        receipts = receipts,
         onDismiss = onClose,
         onSave = { updated, catChanged ->
             vm.update(e, updated)

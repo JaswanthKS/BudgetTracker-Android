@@ -32,8 +32,11 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // lock again after a short time in the background (a quick app switch doesn't count)
-        if (AppLock.enabled && stoppedAt != 0L && SystemClock.elapsedRealtime() - stoppedAt > 30_000) AppLock.locked = true
+        // lock again after a short time in the background (a quick app switch doesn't count);
+        // up to 10 minutes away in the camera or a picker the app itself opened is fine too
+        val allowed = if (AppLock.outForPicker) 10 * 60_000L else 30_000L
+        AppLock.outForPicker = false
+        if (AppLock.enabled && stoppedAt != 0L && SystemClock.elapsedRealtime() - stoppedAt > allowed) AppLock.locked = true
         if (AppLock.locked) AppLock.prompt(this)
     }
 
