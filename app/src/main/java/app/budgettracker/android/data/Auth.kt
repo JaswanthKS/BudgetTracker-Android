@@ -71,6 +71,8 @@ object Auth {
 
     suspend fun signOut(activity: Activity) {
         Firebase.auth.signOut()
+        // receipt copies on this phone go too (they stay in the person's Drive)
+        Receipts.clearCache(activity)
         runCatching { CredentialManager.create(activity).clearCredentialState(ClearCredentialStateRequest()) }
     }
 

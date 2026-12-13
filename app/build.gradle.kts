@@ -14,8 +14,8 @@ android {
         applicationId = "app.budgettracker.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.0.11"
+        versionCode = 13
+        versionName = "1.0.12"
         // crash reports only from builds people actually use, not from Android Studio runs
         manifestPlaceholders["crashlyticsEnabled"] = true
     }
@@ -77,4 +77,9 @@ dependencies {
     implementation("androidx.credentials:credentials:1.5.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+
+    // Receipts: permission for the app's own hidden folder in the person's Google Drive (drive.appdata),
+    // and reading a photo's rotation so receipts are saved upright
+    implementation("com.google.android.gms:play-services-auth:21.4.0")
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
 }

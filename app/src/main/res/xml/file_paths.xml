@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="share" path="share/" />
+    <!-- receipt photos and PDFs: the camera writes here, and Share / Open hand them to other apps -->
+    <cache-path name="receipts" path="receipts/" />
 </paths>

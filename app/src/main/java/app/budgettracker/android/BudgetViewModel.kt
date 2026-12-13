@@ -20,6 +20,8 @@ import app.budgettracker.android.data.Expense
 import app.budgettracker.android.data.Goal
 import app.budgettracker.android.data.Parsed
 import app.budgettracker.android.data.Preset
+import app.budgettracker.android.data.Receipt
+import app.budgettracker.android.data.Receipts
 import app.budgettracker.android.data.Report
 import app.budgettracker.android.data.Recurring
 import app.budgettracker.android.data.dueCharges
@@ -145,6 +147,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             Auth.deleteAccount(activity) { id ->
                 listeners.forEach { it.remove() }
                 listeners.clear()
+                // receipts in the person's Drive folder first (needs them still signed in); best effort
+                runCatching { Receipts.deleteAll(getApplication<Application>()) }.onFailure { Report.problem("delete receipts", it) }
                 Repo.deleteAll(id)
             }.onFailure {
                 Report.problem("delete account", it)
@@ -160,18 +164,26 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     fun categoryFor(name: String): String = Categories.of(name, _settings.value.learn)
 
     /** Returns the new expenses so the caller can offer Undo. [unaccounted] keeps them out of the budget and all totals. */
-    fun add(parsed: List<Parsed>, date: LocalDate, unaccounted: Boolean = false, owedBy: String = "", note: String = ""): List<Expense> {
+    fun add(
+        parsed: List<Parsed>, date: LocalDate, unaccounted: Boolean = false, owedBy: String = "", note: String = "",
+        receipts: List<Receipt> = emptyList(),
+    ): List<Expense> {
         val made = parsed.filter { it.ok }.map {
             Expense(date = date.toString(), name = it.name, amount = it.amount, category = it.category,
-                unaccounted = unaccounted, owedBy = if (unaccounted) owedBy.trim().take(30) else "", note = note.trim().take(100))
+                unaccounted = unaccounted, owedBy = if (unaccounted) owedBy.trim().take(30) else "", note = note.trim().take(100),
+                receipts = receipts)
         }
         if (made.isNotEmpty()) { put(made); repo?.add(made) }
         return made
     }
 
-    fun addPreset(p: Preset, date: LocalDate, unaccounted: Boolean = false, owedBy: String = "", note: String = ""): List<Expense> {
+    fun addPreset(
+        p: Preset, date: LocalDate, unaccounted: Boolean = false, owedBy: String = "", note: String = "",
+        receipts: List<Receipt> = emptyList(),
+    ): List<Expense> {
         val e = Expense(date = date.toString(), name = p.name, amount = p.amount, category = categoryFor(p.name),
-            unaccounted = unaccounted, owedBy = if (unaccounted) owedBy.trim().take(30) else "", note = note.trim().take(100))
+            unaccounted = unaccounted, owedBy = if (unaccounted) owedBy.trim().take(30) else "", note = note.trim().take(100),
+            receipts = receipts)
         put(listOf(e))
         repo?.add(listOf(e))
         return listOf(e)
@@ -197,6 +209,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         _items.value = _items.value.filterNot { it.id in ids }
         _unaccounted.value = _unaccounted.value.filterNot { it.id in ids }
         repo?.remove(list)
+        cleanupReceipts(list.flatMap { it.receipts })
     }
 
     fun restore(list: List<Expense>) {
@@ -219,6 +232,24 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             put(listOf(new))
         }
         repo?.replace(listOf(old to new))
+        cleanupReceipts(old.receipts.filter { r -> new.receipts.none { it.id == r.id } })
+    }
+
+    /**
+     * Receipts that may no longer belong to any entry (deleted entry, receipt removed in Edit, or picked
+     * in a form that was closed without saving). After a short wait — long enough for Undo — any of them
+     * still not used by an entry is deleted from the person's Drive. Skipped if the account changed meanwhile.
+     */
+    fun cleanupReceipts(list: List<Receipt>) {
+        if (list.isEmpty()) return
+        val owner = uid ?: return
+        viewModelScope.launch {
+            delay(15_000)
+            if (uid != owner || !_loaded.value) return@launch
+            val inUse = (_items.value + _income.value + _unaccounted.value).flatMap { e -> e.receipts.map { it.id } }.toSet()
+            val unused = list.distinctBy { it.id }.filterNot { it.id in inUse }
+            if (unused.isNotEmpty()) Receipts.deleteQuietly(getApplication<Application>(), unused)
+        }
     }
 
     /**

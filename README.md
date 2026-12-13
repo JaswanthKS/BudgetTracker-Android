@@ -1,8 +1,8 @@
 # Budget Tracker (Android)
 
-![Version](https://img.shields.io/badge/version-1.0.8-blue) ![Platform](https://img.shields.io/badge/platform-Android-brightgreen) ![Built with](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF)
+![Version](https://img.shields.io/badge/version-1.0.12-blue) ![Platform](https://img.shields.io/badge/platform-Android-brightgreen) ![Built with](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF)
 
-**Current release: 1.0.8** (build 9). See [What's new](#whats-new) below.
+**Current release: 1.0.12** (build 13). See [What's new](#whats-new) below.
 
 A personal budget app for you, your family and friends. Each person signs in with their own Google account and gets a private tracker. Every phone signed in to the same account shows the same data, kept in sync.
 
@@ -20,6 +20,7 @@ A personal budget app for you, your family and friends. Each person signs in wit
 - **Quick add:** your one-tap buttons right on Home. Tap to add today; long-press to add it as unaccounted.
 - **Unaccounted spends:** mark an entry "Unaccounted" and it stays out of every total and your budget. A switch at the bottom of Home shows them. You can name who will pay you back and mark it **Paid back** later.
 - **Notes** on entries, and search finds them.
+- **Receipts:** attach up to 5 photos or PDFs to an entry, just for reference (the app doesn't read them). Take a photo, pick one from the gallery, or choose a PDF. Photos keep their full resolution (saved as JPEG quality 90, so small print stays sharp) and live in a hidden app folder in the person's own Google Drive, so they show on every phone and don't cost anything. Tap one to zoom in, or Share it.
 - **Rollover:** optionally carry what's left of last month's budget into this month, or set a budget for just one month.
 - **Weekly summary** notification on Sundays (off by default) and a **no-spend streak** on Home.
 - **Currency converter** (Settings) using daily reference exchange rates, with the last rate kept for offline use.
@@ -29,6 +30,9 @@ A personal budget app for you, your family and friends. Each person signs in wit
 - Settings → Profile → **Delete account** removes the account and all its data, which Google Play requires for apps with sign-in.
 
 ## What's new
+
+### 1.0.12
+- Receipts: attach photos or PDFs to an entry (add sheet or Edit entry). Kept at full quality in your Google Drive. Entries with a receipt show a small receipt mark.
 
 ### 1.0.8
 - Unaccounted spends with reimbursable tracking, Quick add on Home, notes and note search.
@@ -59,7 +63,7 @@ A personal budget app for you, your family and friends. Each person signs in wit
 
 **Is it safe?**
 - Sign-in uses Android's standard Google account picker. The app never sees anyone's password.
-- The app only asks for name and email, no sensitive Google permissions, so Google doesn't show an "unverified app" warning.
+- The app only asks for name and email at sign-in. The first time someone adds a receipt, Google asks once to let the app use **its own hidden folder** in their Drive (`drive.appdata`). That permission can't see any of their other Drive files, and it is a non-sensitive scope, so Google doesn't show an "unverified app" warning.
 - The database rules let each person read and write only their own data.
 
 ---
@@ -88,7 +92,15 @@ BudgetTracker/app/google-services.json
 ```
 Download it after step 2. That way it includes the sign-in client the app needs. If the build says `default_web_client_id` is missing, download the file again.
 
-### 5. Run it on your Pixel 7a
+### 5. Turn on receipts (Google Drive)
+Receipts are stored in each person's own Google Drive, so the Cloud project behind Firebase needs the Drive API:
+1. Open https://console.cloud.google.com and pick the Firebase project (`budget-tracker-65f86`).
+2. **APIs & Services → Library → Google Drive API → Enable.**
+3. **Google Auth Platform → Data Access → Add or remove scopes**, tick `.../auth/drive.appdata` ("See, create, and delete its own configuration data in your Google Drive"), **Update**, then **Save**.
+
+Nothing else is needed: Firebase already created the Android OAuth clients (one per SHA-1) that the Drive permission uses. Until step 2 is done, adding a receipt shows "Receipts aren't switched on for the app yet".
+
+### 6. Run it on your Pixel 7a
 Open the `BudgetTracker` folder in Android Studio and let Gradle sync. If sync complains about a plugin version, copy the versions from your A-List Tracker project's build files. Then press **Run** with the Pixel 7a connected, and tap **Sign in with Google**. Sign in with the same account on your other phone and you'll see the same data.
 
 ---
@@ -104,6 +116,7 @@ Open the `BudgetTracker` folder in Android Studio and let Gradle sync. If sync c
    - **Privacy policy URL:** use the hosted policy page (`PRIVACY.md` here is only a pointer).
    - **Data safety:**
      - collects email address (account management) and financial info that users enter themselves (purchase history, app functionality)
+     - receipts: photos/PDFs the person attaches go to their own Google Drive (app folder), not to the developer. Review whether Play's form needs **Photos** / **Files and docs** for this
      - encrypted in transit; not shared
      - users can delete their account
    - **Delete account URL:** use the hosted delete-account page (same text as `DELETE_ACCOUNT.md`).
@@ -111,12 +124,13 @@ Open the `BudgetTracker` folder in Android Studio and let Gradle sync. If sync c
    - **Target audience:** 18+.
 
 ### Updating later
-In `app/build.gradle.kts`, raise `versionCode` (currently 9) and `versionName` (currently 1.0.8), and add a line to **What's new** above. Then build a new signed bundle and upload it to internal testing. Everyone's data stays in their accounts.
+In `app/build.gradle.kts`, raise `versionCode` (currently 13) and `versionName` (currently 1.0.12), and add a line to **What's new** above. Then build a new signed bundle and upload it to internal testing. Everyone's data stays in their accounts.
 
 ### If someone emails asking to delete their account
 In the Firebase console:
 1. **Authentication → Users**: find their email, copy their **User UID**, and delete the user.
 2. **Firestore Database → Data → users → that UID**: delete the document and its contents.
+3. Receipts are in the person's own Google Drive, which you can't reach. Tell them to remove them in **Google Drive → Settings → Manage apps → Budget Tracker → Options → Delete hidden app data**.
 
 ---
 
@@ -128,3 +142,4 @@ Firestore's free tier is 50,000 document reads and 20,000 writes per day. The ap
 users/{uid}/months/{yyyy-MM}   one document per month holding that month's expenses
 users/{uid}/meta/settings      budget, one-tap buttons, learned categories
 ```
+Receipts aren't in Firestore: each entry keeps only the Drive file ids (`rc`). The pictures are in the person's Google Drive, hidden app folder (`appDataFolder`), and a copy is cached on each phone after it's first opened.

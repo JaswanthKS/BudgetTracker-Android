@@ -23,6 +23,8 @@ data class Expense(
     val settled: Boolean = false,
     /** a short free-text note, e.g. "airport ride"; searchable */
     val note: String = "",
+    /** receipt pictures kept for reference (stored in the person's own Google Drive, see Receipts) */
+    val receipts: List<Receipt> = emptyList(),
 ) {
     val month: String get() = date.take(7)
 
@@ -31,6 +33,7 @@ data class Expense(
         if (income) m["k"] = "in" else if (unaccounted) m["k"] = "un"
         if (owedBy.isNotBlank()) { m["ow"] = owedBy; if (settled) m["ws"] = true }
         if (note.isNotBlank()) m["nt"] = note
+        if (receipts.isNotEmpty()) m["rc"] = receipts.map { it.toMap() }
         return m
     }
 
@@ -56,7 +59,28 @@ data class Expense(
                 owedBy = (m["ow"] as? String)?.trim()?.take(30).orEmpty(),
                 settled = m["ws"] == true,
                 note = (m["nt"] as? String)?.trim()?.take(100).orEmpty(),
+                receipts = (m["rc"] as? List<*>).orEmpty()
+                    .mapNotNull { (it as? Map<*, *>)?.let(Receipt::fromMap) }
+                    .distinctBy { it.id }.take(Receipt.MAX_PER_ENTRY),
             )
+        }
+    }
+}
+
+/**
+ * A receipt kept with an entry, just for reference (the app doesn't read it).
+ * [id] is the file's id in the person's own Google Drive (the app's hidden folder); [pdf] is false for a photo.
+ */
+data class Receipt(val id: String, val pdf: Boolean = false) {
+    fun toMap(): Map<String, Any> = if (pdf) mapOf("i" to id, "p" to true) else mapOf("i" to id)
+
+    companion object {
+        const val MAX_PER_ENTRY = 5
+        private val ID = Regex("""^[A-Za-z0-9_-]{8,200}$""")
+
+        fun fromMap(m: Map<*, *>): Receipt? {
+            val id = (m["i"] as? String)?.takeIf { ID.matches(it) } ?: return null
+            return Receipt(id, pdf = m["p"] == true)
         }
     }
 }

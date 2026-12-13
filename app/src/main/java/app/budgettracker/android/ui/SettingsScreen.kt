@@ -722,7 +722,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
         if (confirmDelete) AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete your account?") },
-            text = { Text("This permanently deletes all your entries, budget, buttons and learned categories from every phone, and removes your account. Download a backup first if you might want your data. Google will ask you to confirm your account.") },
+            text = { Text("This permanently deletes all your entries, budget, buttons, learned categories and receipts from every phone, and removes your account. Download a backup first if you might want your data. Google will ask you to confirm your account.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false; deleting = true

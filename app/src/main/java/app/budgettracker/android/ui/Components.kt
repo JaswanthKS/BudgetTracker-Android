@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.KeyboardOptions
@@ -89,10 +91,11 @@ fun dateChipLabel(d: LocalDate, today: LocalDate): String = when (d) {
     else -> app.budgettracker.android.data.Period.DAY.longLabel(d)
 }
 
-/** Edit name, amount, date, category or unaccounted of one entry, or delete it. */
+/** Edit name, amount, date, category, unaccounted or receipts of one entry, or delete it. */
 @Composable
 fun EditExpenseDialog(
     expense: Expense,
+    receipts: ReceiptEditor,
     onDismiss: () -> Unit,
     onSave: (Expense, categoryChanged: Boolean) -> Unit,
     onDelete: () -> Unit,
@@ -110,7 +113,8 @@ fun EditExpenseDialog(
         onDismissRequest = onDismiss,
         title = { Text("Edit entry") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // scrolls on small phones now that receipts can make it taller
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("Item") }, singleLine = true)
                 OutlinedTextField(
                     amount, { amount = it }, label = { Text("Amount (${CurrencyPref.current.symbol})") }, singleLine = true,
@@ -138,11 +142,13 @@ fun EditExpenseDialog(
                     if (unaccounted)
                         OutlinedTextField(owedBy, { owedBy = it.take(30) }, label = { Text("Who will pay you back? (optional)") }, singleLine = true)
                 }
+                ReceiptsField(receipts, Modifier.padding(top = 4.dp))
             }
         },
         confirmButton = {
             TextButton(
-                enabled = amt != null && amt > 0 && name.isNotBlank(),
+                // wait for a receipt that's still uploading; one that failed must be retried or removed first
+                enabled = amt != null && amt > 0 && name.isNotBlank() && !receipts.busy && !receipts.hasFailed,
                 onClick = {
                     val owed = if (unaccounted) owedBy.trim() else ""
                     onSave(
@@ -150,11 +156,12 @@ fun EditExpenseDialog(
                             name = name.trim(), amount = round2(amt ?: expense.amount), date = date.toString(), category = category,
                             note = note.trim(), unaccounted = unaccounted, owedBy = owed,
                             settled = expense.settled && owed.isNotEmpty() && owed == expense.owedBy,
+                            receipts = receipts.receipts,
                         ),
                         category != expense.category,
                     )
                 },
-            ) { Text("Save") }
+            ) { Text(if (receipts.busy) "Uploading…" else "Save") }
         },
         dismissButton = {
             Row {
