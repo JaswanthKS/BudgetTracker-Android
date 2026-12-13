@@ -1,0 +1,46 @@
+# Changelog
+
+All releases of Budget Tracker. Version numbers match `versionName` (and `versionCode`) in `app/build.gradle.kts`.
+
+## 1.0.12 (13)
+- Receipts: attach up to 5 photos or PDFs to an entry from the add sheet or Edit entry. Photos keep full resolution (JPEG quality 90) and are stored in a hidden app folder in your own Google Drive. Entries with a receipt show a small receipt mark.
+
+## 1.0.11 (12)
+- Material 3 Expressive redesign: floating toolbar, tonal headline cards, expressive category shapes, segmented lists and connected button groups.
+- Wallpaper colours (Material You) on Android 12 and newer, on by default for anyone who never picked an accent. Accents and sky themes still work.
+- Every page leaves room for the floating bar, so the last card is no longer hidden.
+
+## 1.0.10 (11)
+- Step back through unaccounted spending from earlier months on Home.
+- Entries: Counted and Unaccounted chips that work with the other filters and show who owes you.
+
+## 1.0.9 (10)
+- Mark or unmark an entry as unaccounted from Edit entry, and tap unaccounted rows to edit them.
+
+## 1.0.8 (9)
+- Unaccounted spends with reimbursable tracking, Quick add on Home, notes and note search.
+- Monthly rollover and per-month budgets, weekly summary notification, no-spend streak.
+- Currency converter with daily rates.
+- Fixed hard-to-read text on dark themes.
+
+## 1.0.4 – 1.0.7 (5 – 8)
+- Ten "sky" themes, a floating bottom bar that folds on scroll, tap-to-edit category limits, layout and keyboard fixes.
+
+## 1.0.3 (4)
+- Better month-end estimate: recurring bills count once, only everyday spending is projected.
+
+## 1.0.2 (3)
+- New look: a hero card for this month, a floating **+** button with an add sheet, category icons and colours.
+- Entries: search, period, category and sort filters, and swipe to delete.
+- Insights: category filter, compare with the previous period or last year, category mix over time.
+- Settings regrouped into short pages, with a Profile page and Google photo.
+
+## 1.0.1 (2)
+- A date button when adding spending, so past days are easy to log.
+- More India-friendly food, grocery and transport words for automatic categories.
+- Calmer comparisons when there is nothing to compare with.
+- Sign-in errors show a short code to help fix problems.
+- Offline spending cache is kept out of phone backups.
+
+## 1.0.0 (1)
+- First release.
