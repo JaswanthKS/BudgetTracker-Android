@@ -17,7 +17,7 @@
 
 ---
 
-**Current release:** 1.0.12 (versionCode 13), on Google Play testing tracks. See [CHANGELOG.md](CHANGELOG.md) for every release.
+[Android build](app/build.gradle.kts) · **1.0.12** (code 13) · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Account deletion](DELETE_ACCOUNT.md)
 
 Each person signs in with their own Google account and gets a private tracker. Every phone signed in to the same account shows the same data, kept in sync, and it works offline. There's no bank linking and no ads.
 
