@@ -27,7 +27,9 @@ fun encodeBackup(data: BudgetData): String {
             .put("currency", s.currency)
             .put("customCategories", JSONArray(s.customCategories.map { JSONObject(it.toMap()) }))
             .put("rollover", s.rollover)
-            .put("monthBudgets", JSONObject(s.monthBudgets)))
+            .put("monthBudgets", JSONObject(s.monthBudgets))
+            .put("payMethods", JSONArray(s.payMethods.map { JSONObject(it.toMap()) }))
+            .put("defaultPay", s.defaultPay))
         .toString(1)
 }
 

@@ -25,7 +25,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 /**
- * Optional morning heads-up (about 9:00) when a bill is due today or tomorrow, or a category is close to or
+ * Optional morning heads-up (about 9:00) when a bill is due today or tomorrow, a credit card bill is coming up, or a category is close to or
  * over its monthly limit. It works from a small copy of your budget that the app keeps on this phone, so it
  * reflects what the app last knew. Each alert is sent once. Off by default; a setting of this phone.
  */
@@ -90,9 +90,13 @@ object Alerts {
         val limits = JSONArray(limitStatuses(items, s.limits, today).map {
             JSONObject().put("c", it.category).put("s", it.spent).put("l", it.limit)
         })
+        val cards = JSONArray(s.payMethods.filter { it.dueDay > 0 && !it.hidden }.map {
+            JSONObject().put("id", it.id).put("n", it.label).put("day", it.dueDay)
+        })
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("bills", bills.toString())
             .putString("limits", limits.toString())
+            .putString("cards", cards.toString())
             .putString("month", today.toString().take(7))
             .apply()
     }
@@ -116,6 +120,16 @@ object Alerts {
                     lines += "${o.getString("n")} (${money(o.getDouble("a"))}) is due $whenText"
                     sent += key
                 }
+            }
+        }
+        // credit card bills: 3 days before, the day before, and on the day
+        if (this.bills) runCatching {
+            val cards = JSONArray(p.getString("cards", "[]"))
+            for (i in 0 until cards.length()) {
+                val o = cards.getJSONObject(i)
+                val text = cardDueText(o.getString("n"), o.getInt("day"), today) ?: continue
+                val key = "card|${o.getString("id")}|$today"
+                if (key !in sent) { lines += text; sent += key }
             }
         }
         if (this.limits && p.getString("month", null) == today.toString().take(7)) runCatching {

@@ -25,7 +25,7 @@ data class Expense(
     val note: String = "",
     /** receipt pictures kept for reference (stored in the person's own Google Drive, see Receipts) */
     val receipts: List<Receipt> = emptyList(),
-    /** how it was paid, one of [PaidWith.options]; empty when not set */
+    /** how it was paid: the label of a [PayMethod]; empty when not set */
     val paidWith: String = "",
 ) {
     val month: String get() = date.take(7)
@@ -69,17 +69,6 @@ data class Expense(
             )
         }
     }
-}
-
-/** How an entry was paid, like the concessions "Paid with" in A-List. Optional; empty means not set. */
-object PaidWith {
-    val options: List<String> = listOf("Cash", "Credit card", "Debit card", "Gift card", "Rewards", "Other")
-
-    /** Label for an entry with no payment method. */
-    const val NOT_SET = "Not set"
-
-    /** Only the known methods are kept, so stray values never show up in lists or totals. */
-    fun clean(v: String?): String = v?.trim()?.let { s -> options.firstOrNull { it.equals(s, ignoreCase = true) } }.orEmpty()
 }
 
 /**
@@ -155,7 +144,15 @@ data class Settings(
     val rollover: Boolean = false,
     /** "yyyy-MM" -> a budget set just for that month, instead of the usual one */
     val monthBudgets: Map<String, Double> = emptyMap(),
+    /** the person's payment methods in their order; built-in ones appear here once moved or hidden (see PaidWith.all) */
+    val payMethods: List<PayMethod> = emptyList(),
+    /** id of the payment method new spending starts with; empty for none */
+    val defaultPay: String = "",
 ) {
+    /** Label of the default payment method, or "" when there is none (or it's hidden). */
+    val defaultPaidWith: String
+        get() = PaidWith.all(payMethods).firstOrNull { it.id == defaultPay && !it.hidden }?.label.orEmpty()
+
     fun toMap(): Map<String, Any> = mapOf(
         "budget" to budget,
         "presets" to presets.map { mapOf("n" to it.name, "a" to it.amount) },
@@ -167,6 +164,8 @@ data class Settings(
         "customCategories" to customCategories.map { it.toMap() },
         "rollover" to rollover,
         "monthBudgets" to monthBudgets,
+        "payMethods" to payMethods.map { it.toMap() },
+        "defaultPay" to defaultPay,
     )
 
     companion object {
@@ -202,8 +201,11 @@ data class Settings(
                 val amt = (v as? Number)?.toDouble()?.takeIf { it > 0 && !it.isInfinite() } ?: return@mapNotNull null
                 key to amt
             }?.toMap() ?: emptyMap()
+            val payMethods = (m["payMethods"] as? List<*>)?.mapNotNull { (it as? Map<*, *>)?.let(PayMethod::fromMap) }
+                ?.distinctBy { it.id } ?: emptyList()
             return Settings(budget, presets, learn, recurring, limits, goals, currency, customCategories,
-                rollover = m["rollover"] == true, monthBudgets = monthBudgets)
+                rollover = m["rollover"] == true, monthBudgets = monthBudgets,
+                payMethods = payMethods, defaultPay = (m["defaultPay"] as? String).orEmpty())
         }
     }
 }

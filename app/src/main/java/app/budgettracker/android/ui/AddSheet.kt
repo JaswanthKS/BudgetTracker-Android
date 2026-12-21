@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.budgettracker.android.BudgetViewModel
+import app.budgettracker.android.data.Expense
+import app.budgettracker.android.data.PaidWith
 import app.budgettracker.android.data.money
 import app.budgettracker.android.data.parseEntry
 import java.time.LocalDate
@@ -71,14 +73,17 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
     var owedBy by rememberSaveable { mutableStateOf("") }
     // an optional note for this entry, e.g. "airport ride"; searchable in Entries
     var note by rememberSaveable { mutableStateOf("") }
-    // how it was paid (Cash, Credit card, ...); "" = not set
-    var paidWith by rememberSaveable { mutableStateOf("") }
+    // how it was paid; null = not touched yet, so it follows the default method. "" = "Not set" was picked
+    var pickedPay by rememberSaveable { mutableStateOf<String?>(null) }
+    val paidWith = pickedPay ?: settings.defaultPaidWith
     val allUnaccounted by vm.unaccounted.collectAsStateWithLifecycle()
     val recentOwed = remember(allUnaccounted) {
         allUnaccounted.sortedByDescending { it.createdAt }.map { it.owedBy }.filter { it.isNotBlank() }.distinct().take(4)
     }
     val yesterday = today.minusDays(1)
-    val parsed = remember(text, settings) { parseEntry(text, settings.presets, settings.learn) }
+    val parsed = remember(text, settings, today) {
+        parseEntry(text, settings.presets, settings.learn, PaidWith.all(settings.payMethods), today)
+    }
     val good = remember(parsed) { parsed.filter { it.ok } }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -92,7 +97,9 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
         else -> null
     }
 
-    fun paidLabel(): String = if (paidWith.isBlank()) "" else " · $paidWith"
+    /** " · Amex", when everything just added was paid the same way */
+    fun paidLabel(made: List<Expense>): String =
+        made.map { it.paidWith }.distinct().singleOrNull()?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
 
     fun submit() {
         when {
@@ -104,7 +111,7 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
                 tick()
                 onDismiss()
                 notify(
-                    "Added ${made.size} · ${money(made.sumOf { it.amount })}" + paidLabel() +
+                    "Added ${made.size} · ${money(made.sumOf { it.amount })}" + paidLabel(made) +
                         if (unaccounted) " · unaccounted" else (vm.limitWarning(made)?.let { " · $it" } ?: ""),
                 ) { vm.remove(made) }
             }
@@ -163,6 +170,10 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
                                 CategoryPicker(p.category, { c ->
                                     vm.learn(p.name, c); notify("${p.name} is now always $c", null)
                                 }, MaterialTheme.colorScheme.primary, chip = true)
+                                // how it was paid and the day, when they were typed with the item
+                                val typed = listOfNotNull(p.paidWith.ifBlank { null }, p.date?.let { dateChipLabel(it, today) })
+                                if (typed.isNotEmpty()) Text(typed.joinToString(" · "), Modifier.padding(top = 4.dp), fontSize = 12.sp,
+                                    maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text(money(p.amount), fontSize = 16.sp, fontWeight = FontWeight.Bold, style = Tnum)
                         } else Text(
@@ -201,7 +212,7 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
 
             Gap(14)
             // how it was paid: one dropdown, like the concessions "Paid with" in A-List
-            PaidWithPicker(paidWith, { paidWith = it })
+            PaidWithPicker(paidWith, { pickedPay = it }, vm::addPayMethod)
 
             Gap(8)
             // keep it out of the budget: a switch row instead of a chip
@@ -247,7 +258,7 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
                                     tick()
                                     onDismiss()
                                     notify(
-                                        "Added ${p.name} · ${money(p.amount)}" + paidLabel() +
+                                        "Added ${p.name} · ${money(p.amount)}" + paidLabel(made) +
                                             if (unaccounted) " · unaccounted" else (vm.limitWarning(made)?.let { " · $it" } ?: ""),
                                     ) { vm.remove(made) }
                                 }

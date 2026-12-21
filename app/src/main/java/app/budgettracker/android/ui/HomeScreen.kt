@@ -239,13 +239,13 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
                     Surface(
                         modifier = Modifier.clip(shape).combinedClickable(
                             onClick = {
-                                val made = vm.addPreset(p, today)
+                                val made = vm.addPreset(p, today, paidWith = settings.defaultPaidWith)
                                 tick()
                                 notify("Added ${p.name} · ${money(p.amount)}" + (vm.limitWarning(made)?.let { " · $it" } ?: "")) { vm.remove(made) }
                             },
                             // press and hold: kept out of the budget and totals
                             onLongClick = {
-                                val made = vm.addPreset(p, today, unaccounted = true)
+                                val made = vm.addPreset(p, today, unaccounted = true, paidWith = settings.defaultPaidWith)
                                 tick()
                                 notify("Added ${p.name} · ${money(p.amount)} · unaccounted") { vm.remove(made) }
                             },

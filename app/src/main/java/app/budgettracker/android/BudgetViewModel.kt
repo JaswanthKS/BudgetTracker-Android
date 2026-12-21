@@ -19,6 +19,7 @@ import app.budgettracker.android.data.DEFAULT_PRESETS
 import app.budgettracker.android.data.Expense
 import app.budgettracker.android.data.Goal
 import app.budgettracker.android.data.PaidWith
+import app.budgettracker.android.data.PayMethod
 import app.budgettracker.android.data.Parsed
 import app.budgettracker.android.data.Preset
 import app.budgettracker.android.data.Receipt
@@ -94,6 +95,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                         getApplication<Application>(), ready,
                         items.filter { it.date == today }.sumOf { it.amount },
                         s.presets.map { WidgetStore.Button(it.name, it.amount, Categories.of(it.name, s.learn)) },
+                        s.defaultPaidWith,
                     )
                     runCatching { BudgetWidget().updateAll(getApplication<Application>()) }
                     if (ready) runCatching { Alerts.saveSnapshot(getApplication<Application>(), s, items) }
@@ -109,7 +111,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         if (u?.uid == uid) return
         listeners.forEach { it.remove() }
         listeners.clear()
-        _items.value = emptyList(); _income.value = emptyList(); _unaccounted.value = emptyList(); _settings.value = Settings(); Categories.replaceCustom(emptyList()); _syncError.value = null
+        _items.value = emptyList(); _income.value = emptyList(); _unaccounted.value = emptyList(); _settings.value = Settings(); Categories.replaceCustom(emptyList()); PaidWith.replace(emptyList()); _syncError.value = null
         itemsIn = false; settingsIn = false; markLoaded()
         uid = u?.uid
         if (u == null) { repo = null; return }
@@ -129,6 +131,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 _settings.value = it; settingsIn = true; markLoaded()
                 if (it.currency.isNotEmpty()) CurrencyPref.set(it.currency)
                 Categories.replaceCustom(it.customCategories)
+                PaidWith.replace(it.payMethods)
             },
             onError = { Report.problem("sync settings", it); settingsIn = true; markLoaded() },
         )
@@ -164,15 +167,18 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
 
     fun categoryFor(name: String): String = Categories.of(name, _settings.value.learn)
 
-    /** Returns the new expenses so the caller can offer Undo. [unaccounted] keeps them out of the budget and all totals. */
+    /**
+     * Returns the new expenses so the caller can offer Undo. A day or payment method typed with an item
+     * beats [date] and [paidWith]. [unaccounted] keeps them out of the budget and all totals.
+     */
     fun add(
         parsed: List<Parsed>, date: LocalDate, unaccounted: Boolean = false, owedBy: String = "", note: String = "",
         receipts: List<Receipt> = emptyList(), paidWith: String = "",
     ): List<Expense> {
         val made = parsed.filter { it.ok }.map {
-            Expense(date = date.toString(), name = it.name, amount = it.amount, category = it.category,
+            Expense(date = (it.date ?: date).toString(), name = it.name, amount = it.amount, category = it.category,
                 unaccounted = unaccounted, owedBy = if (unaccounted) owedBy.trim().take(30) else "", note = note.trim().take(100),
-                receipts = receipts, paidWith = PaidWith.clean(paidWith))
+                receipts = receipts, paidWith = PaidWith.clean(it.paidWith.ifBlank { paidWith }))
         }
         if (made.isNotEmpty()) { put(made); repo?.add(made) }
         return made
@@ -370,6 +376,70 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         repo?.setCustomCategories(list)
     }
 
+    // ---------- payment methods ----------
+
+    /** Adds a payment method of the person's own. Returns a message to show if it can't be added, or null when it was. */
+    fun addPayMethod(m: PayMethod): String? {
+        val list = PaidWith.all(_settings.value.payMethods)
+        if (list.count { !it.builtIn } >= PaidWith.MAX_CUSTOM) return "You can add up to ${PaidWith.MAX_CUSTOM} payment methods"
+        payMethodProblem(m, list)?.let { return it }
+        setPayMethods(PaidWith.insert(list, m))
+        return null
+    }
+
+    /** Saves changes to a method. Entries that used it follow a new name. Returns a message if it can't be saved. */
+    fun updatePayMethod(m: PayMethod): String? {
+        val list = PaidWith.all(_settings.value.payMethods)
+        val old = list.firstOrNull { it.id == m.id } ?: return "That payment method was removed"
+        payMethodProblem(m, list)?.let { return it }
+        setPayMethods(list.map { if (it.id == m.id) m else it })
+        if (old.label != m.label) {
+            val pairs = (_items.value + _unaccounted.value).filter { it.paidWith.equals(old.label, ignoreCase = true) }
+                .map { it to it.copy(paidWith = m.label) }
+            if (pairs.isNotEmpty()) {
+                val byId = pairs.associate { it.first.id to it.second }
+                _items.value = _items.value.map { byId[it.id] ?: it }
+                _unaccounted.value = _unaccounted.value.map { byId[it.id] ?: it }
+                repo?.replace(pairs)
+            }
+        }
+        return null
+    }
+
+    private fun payMethodProblem(m: PayMethod, list: List<PayMethod>): String? = when {
+        m.name.isBlank() -> "Enter a name"
+        list.any { it.id != m.id && it.label.equals(m.label, ignoreCase = true) } -> "You already have “${m.label}”. Add its last 4 digits to tell them apart"
+        else -> null
+    }
+
+    /** Moves a method one place up or down the list. */
+    fun movePayMethod(id: String, up: Boolean) {
+        val list = PaidWith.all(_settings.value.payMethods).toMutableList()
+        val i = list.indexOfFirst { it.id == id }
+        val j = if (up) i - 1 else i + 1
+        if (i < 0 || j !in list.indices) return
+        java.util.Collections.swap(list, i, j)
+        setPayMethods(list)
+    }
+
+    fun setPayHidden(id: String, hidden: Boolean) =
+        setPayMethods(PaidWith.all(_settings.value.payMethods).map { if (it.id == id) it.copy(hidden = hidden) else it })
+
+    /** Removes one of the person's own methods. Entries that used it keep its name. */
+    fun removePayMethod(id: String) = setPayMethods(_settings.value.payMethods.filterNot { it.id == id && !it.builtIn })
+
+    /** The method new spending starts with; "" for none. */
+    fun setDefaultPay(id: String) {
+        _settings.value = _settings.value.copy(defaultPay = id)
+        repo?.setDefaultPay(id)
+    }
+
+    fun setPayMethods(list: List<PayMethod>) {
+        _settings.value = _settings.value.copy(payMethods = list)
+        PaidWith.replace(list)
+        repo?.setPayMethods(list)
+    }
+
     // ---------- category limits ----------
 
     /** amount <= 0 removes the limit */
@@ -464,7 +534,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             val flag = if (it.unaccounted) "yes" else ""
             val owed = "\"${it.owedBy.replace("\"", "\"\"")}\""
             val paid = if (it.owedBy.isNotBlank() && it.settled) "yes" else ""
-            appendLine("${it.date},\"${it.name.replace("\"", "\"\"")}\",$cat,${String.format(Locale.US, "%.2f", it.amount)},$flag,$owed,$paid,\"${it.note.replace("\"", "\"\"")}\",${it.paidWith}")
+            appendLine("${it.date},\"${it.name.replace("\"", "\"\"")}\",$cat,${String.format(Locale.US, "%.2f", it.amount)},$flag,$owed,$paid,\"${it.note.replace("\"", "\"\"")}\",\"${it.paidWith.replace("\"", "\"\"")}\"")
         }
     }
 
@@ -487,6 +557,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             }
             // your own categories first, so limits and entries that use them find them
             s.customCategories.forEach { addCustomCategory(it.name, it.color) }
+            s.payMethods.filterNot { it.builtIn }.forEach { m -> if (cur.payMethods.none { it.id == m.id }) addPayMethod(m) }
+            if (cur.defaultPay.isEmpty() && s.defaultPay.isNotEmpty()) setDefaultPay(s.defaultPay)
             s.limits.filterKeys { it !in _settings.value.limits }.forEach { (cat, amount) -> setLimit(cat, amount) }
             val newBills = s.recurring.filter { r -> cur.recurring.none { it.id == r.id } }
             if (newBills.isNotEmpty()) setRecurring(_settings.value.recurring + newBills)

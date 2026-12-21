@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.budgettracker.android.data.Categories
 import app.budgettracker.android.data.Expense
-import app.budgettracker.android.data.PaidWith
+import app.budgettracker.android.data.PayMethod
 import app.budgettracker.android.data.round2
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.delay
@@ -81,39 +81,6 @@ fun CategoryPicker(
     }
 }
 
-/**
- * "Paid with" dropdown: Not set, Cash, Credit card, Debit card, Gift card, Rewards, Other.
- * [current] is "" when nothing is picked.
- */
-@Composable
-fun PaidWithPicker(current: String, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
-    var open by remember { mutableStateOf(false) }
-    Box(modifier) {
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.06f))
-                .clickable { open = true }.padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Paid with", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                current.ifBlank { PaidWith.NOT_SET }, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-                color = if (current.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-            )
-            Text(" ▾", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            (listOf("") + PaidWith.options).forEach { o ->
-                DropdownMenuItem(
-                    text = { Text(o.ifBlank { PaidWith.NOT_SET }, fontWeight = if (o == current) FontWeight.SemiBold else FontWeight.Normal) },
-                    trailingIcon = if (o == current) { { Text("✓", color = MaterialTheme.colorScheme.primary) } } else null,
-                    onClick = { open = false; onPick(o) },
-                )
-            }
-        }
-    }
-}
-
 fun pickDate(context: Context, initial: LocalDate, onPick: (LocalDate) -> Unit) {
     DatePickerDialog(context, { _, y, m, d -> onPick(LocalDate.of(y, m + 1, d)) },
         initial.year, initial.monthValue - 1, initial.dayOfMonth).show()
@@ -130,6 +97,7 @@ fun dateChipLabel(d: LocalDate, today: LocalDate): String = when (d) {
 fun EditExpenseDialog(
     expense: Expense,
     receipts: ReceiptEditor,
+    onAddPayMethod: (PayMethod) -> String?,
     onDismiss: () -> Unit,
     onSave: (Expense, categoryChanged: Boolean) -> Unit,
     onDelete: () -> Unit,
@@ -166,7 +134,7 @@ fun EditExpenseDialog(
                     Text("Every “${name.trim()}” will use this category from now on.", fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (!expense.income) {
-                    PaidWithPicker(paidWith, { paidWith = it })
+                    PaidWithPicker(paidWith, { paidWith = it }, onAddPayMethod)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Unaccounted")
