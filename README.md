@@ -40,10 +40,11 @@ Each person signs in with their own Google account and gets a private tracker. E
 - **One-tap buttons** with fixed prices that each person sets up, shown as a **Quick add** row on Home and on a home-screen widget.
 - **Notes** and **receipts** on entries. Attach up to 5 photos or PDFs per entry, kept at full quality in a hidden app folder in the person's own Google Drive.
 - **Unaccounted spends** that stay out of every total and the budget, with who owes you and a **Paid back** mark.
+- **Paid with:** pick Cash, Credit card, Debit card, Gift card, Rewards or Other from a dropdown; Insights shows the split.
 
 **Seeing where it goes**
 - **Home:** this month's budget at a glance, a safe amount per day, where the month is heading, and today, this week and this year compared with the same point last period.
-- **Entries:** search (including notes), filter by period, category or counted/unaccounted, sort, and swipe to delete with Undo.
+- **Entries:** search (including notes and payment method), filter by period, category or counted/unaccounted, sort, and swipe to delete with Undo.
 - **Insights:** charts by category over time, compared with the previous period or the same period last year.
 - **Rewind:** a month or the whole year in a few big numbers, shareable as an image.
 

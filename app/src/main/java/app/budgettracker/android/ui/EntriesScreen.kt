@@ -75,7 +75,7 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
         val cat = if (catIdx == 0) null else categoryOptions.getOrNull(catIdx)
         items.filter {
             it.date >= a && it.date < z && (cat == null || it.category == cat) &&
-                (q.isEmpty() || "${it.name} ${it.category} ${it.note}".lowercase().contains(q))
+                (q.isEmpty() || "${it.name} ${it.category} ${it.note} ${it.paidWith}".lowercase().contains(q))
         }
     }
     val total = remember(shown) { shown.sumOf { it.amount } }
@@ -95,7 +95,7 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
         PageTitle("Entries", Modifier.padding(start = 24.dp, top = 20.dp))
         OutlinedTextField(
             query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp),
-            placeholder = { Text("Search name, category or note") }, singleLine = true, shape = RoundedCornerShape(16.dp),
+            placeholder = { Text("Search name, category, note or card") }, singleLine = true, shape = RoundedCornerShape(16.dp),
             leadingIcon = { PathIcon(Icons24.SEARCH, MaterialTheme.colorScheme.onSurfaceVariant, 18.dp, 2f) },
         )
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -155,6 +155,7 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
                             ExpenseRow(
                                 e,
                                 (if (sortIdx == 2) "${e.category} · ${LocalDate.parse(e.date).format(DAY_HEADER_FMT)}" else e.category) +
+                                    (if (e.paidWith.isNotBlank()) " · ${e.paidWith}" else "") +
                                     (if (e.owedBy.isNotBlank()) (if (e.settled) " · ${e.owedBy} paid back" else " · ${e.owedBy} owes you") else "") +
                                     (if (e.note.isNotBlank()) " · ${e.note}" else ""),
                             ) { editing = e }

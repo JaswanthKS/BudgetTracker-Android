@@ -25,6 +25,8 @@ data class Expense(
     val note: String = "",
     /** receipt pictures kept for reference (stored in the person's own Google Drive, see Receipts) */
     val receipts: List<Receipt> = emptyList(),
+    /** how it was paid, one of [PaidWith.options]; empty when not set */
+    val paidWith: String = "",
 ) {
     val month: String get() = date.take(7)
 
@@ -34,6 +36,7 @@ data class Expense(
         if (owedBy.isNotBlank()) { m["ow"] = owedBy; if (settled) m["ws"] = true }
         if (note.isNotBlank()) m["nt"] = note
         if (receipts.isNotEmpty()) m["rc"] = receipts.map { it.toMap() }
+        if (paidWith.isNotBlank()) m["pw"] = paidWith
         return m
     }
 
@@ -62,9 +65,21 @@ data class Expense(
                 receipts = (m["rc"] as? List<*>).orEmpty()
                     .mapNotNull { (it as? Map<*, *>)?.let(Receipt::fromMap) }
                     .distinctBy { it.id }.take(Receipt.MAX_PER_ENTRY),
+                paidWith = PaidWith.clean(m["pw"] as? String),
             )
         }
     }
+}
+
+/** How an entry was paid, like the concessions "Paid with" in A-List. Optional; empty means not set. */
+object PaidWith {
+    val options: List<String> = listOf("Cash", "Credit card", "Debit card", "Gift card", "Rewards", "Other")
+
+    /** Label for an entry with no payment method. */
+    const val NOT_SET = "Not set"
+
+    /** Only the known methods are kept, so stray values never show up in lists or totals. */
+    fun clean(v: String?): String = v?.trim()?.let { s -> options.firstOrNull { it.equals(s, ignoreCase = true) } }.orEmpty()
 }
 
 /**

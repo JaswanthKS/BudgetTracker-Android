@@ -287,7 +287,8 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
                     Box(Modifier.clip(groupShape(i, recent.size)).background(cardColor())) {
                         ExpenseRow(
                             e,
-                            "${e.category} · ${dateChipLabel(LocalDate.parse(e.date), today)}" + (if (e.note.isNotBlank()) " · ${e.note}" else ""),
+                            "${e.category} · ${dateChipLabel(LocalDate.parse(e.date), today)}" +
+                                (if (e.paidWith.isNotBlank()) " · ${e.paidWith}" else "") + (if (e.note.isNotBlank()) " · ${e.note}" else ""),
                         ) { editing = e }
                     }
                 }
@@ -494,8 +495,28 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
         }
 
         // ---------- unaccounted (hidden unless switched on) ----------
+        // the switch sits on top of its section, so the list opens right below it
+        Gap(22)
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(cardColor())
+                .clickable {
+                    showUnaccounted = !showUnaccounted
+                    unPrefs.edit().putBoolean("showUnaccounted", showUnaccounted).apply()
+                }
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Show unaccounted", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Spending kept out of your budget", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = showUnaccounted, onCheckedChange = {
+                showUnaccounted = it
+                unPrefs.edit().putBoolean("showUnaccounted", it).apply()
+            })
+        }
         if (showUnaccounted) {
-            Gap(22)
+            Gap(8)
             // which month the card shows: 0 = this month, 1 = last month, ...
             val unStart = monthStart.minusMonths(unMonthsBack.toLong())
             val unEnd = if (unMonthsBack == 0) today.plusDays(1) else unStart.plusMonths(1)
@@ -549,14 +570,6 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
             }
         }
 
-        Gap(16)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Show unaccounted", Modifier.weight(1f), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Switch(checked = showUnaccounted, onCheckedChange = {
-                showUnaccounted = it
-                unPrefs.edit().putBoolean("showUnaccounted", it).apply()
-            })
-        }
         BottomSpace() // room for the floating bar and the + button
     }
 
@@ -611,6 +624,7 @@ private fun UnaccountedRow(e: Expense, onEdit: () -> Unit, onPaidBack: () -> Uni
     Row(Modifier.fillMaxWidth().clickable(onClick = onEdit), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
             Text("${e.name} · ${Period.DAY.longLabel(LocalDate.parse(e.date))}", fontSize = 14.sp)
+            if (e.paidWith.isNotBlank()) Text(e.paidWith, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (e.owedBy.isNotBlank()) Text(
                 if (e.settled) "${e.owedBy} paid you back" else "${e.owedBy} owes you",
                 fontSize = 12.sp,

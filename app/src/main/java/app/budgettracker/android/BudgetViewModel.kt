@@ -18,6 +18,7 @@ import app.budgettracker.android.data.CustomCategory
 import app.budgettracker.android.data.DEFAULT_PRESETS
 import app.budgettracker.android.data.Expense
 import app.budgettracker.android.data.Goal
+import app.budgettracker.android.data.PaidWith
 import app.budgettracker.android.data.Parsed
 import app.budgettracker.android.data.Preset
 import app.budgettracker.android.data.Receipt
@@ -166,12 +167,12 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     /** Returns the new expenses so the caller can offer Undo. [unaccounted] keeps them out of the budget and all totals. */
     fun add(
         parsed: List<Parsed>, date: LocalDate, unaccounted: Boolean = false, owedBy: String = "", note: String = "",
-        receipts: List<Receipt> = emptyList(),
+        receipts: List<Receipt> = emptyList(), paidWith: String = "",
     ): List<Expense> {
         val made = parsed.filter { it.ok }.map {
             Expense(date = date.toString(), name = it.name, amount = it.amount, category = it.category,
                 unaccounted = unaccounted, owedBy = if (unaccounted) owedBy.trim().take(30) else "", note = note.trim().take(100),
-                receipts = receipts)
+                receipts = receipts, paidWith = PaidWith.clean(paidWith))
         }
         if (made.isNotEmpty()) { put(made); repo?.add(made) }
         return made
@@ -179,11 +180,11 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addPreset(
         p: Preset, date: LocalDate, unaccounted: Boolean = false, owedBy: String = "", note: String = "",
-        receipts: List<Receipt> = emptyList(),
+        receipts: List<Receipt> = emptyList(), paidWith: String = "",
     ): List<Expense> {
         val e = Expense(date = date.toString(), name = p.name, amount = p.amount, category = categoryFor(p.name),
             unaccounted = unaccounted, owedBy = if (unaccounted) owedBy.trim().take(30) else "", note = note.trim().take(100),
-            receipts = receipts)
+            receipts = receipts, paidWith = PaidWith.clean(paidWith))
         put(listOf(e))
         repo?.add(listOf(e))
         return listOf(e)
@@ -457,13 +458,13 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- export / backup ----------
 
     fun exportCsv(): String = buildString {
-        appendLine("date,item,category,amount,unaccounted,owed_by,paid_back,note")
+        appendLine("date,item,category,amount,unaccounted,owed_by,paid_back,note,paid_with")
         (_items.value + _income.value + _unaccounted.value).sortedBy { it.date }.forEach {
             val cat = if (it.income) "Income" else it.category
             val flag = if (it.unaccounted) "yes" else ""
             val owed = "\"${it.owedBy.replace("\"", "\"\"")}\""
             val paid = if (it.owedBy.isNotBlank() && it.settled) "yes" else ""
-            appendLine("${it.date},\"${it.name.replace("\"", "\"\"")}\",$cat,${String.format(Locale.US, "%.2f", it.amount)},$flag,$owed,$paid,\"${it.note.replace("\"", "\"\"")}\"")
+            appendLine("${it.date},\"${it.name.replace("\"", "\"\"")}\",$cat,${String.format(Locale.US, "%.2f", it.amount)},$flag,$owed,$paid,\"${it.note.replace("\"", "\"\"")}\",${it.paidWith}")
         }
     }
 

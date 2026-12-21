@@ -71,6 +71,8 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
     var owedBy by rememberSaveable { mutableStateOf("") }
     // an optional note for this entry, e.g. "airport ride"; searchable in Entries
     var note by rememberSaveable { mutableStateOf("") }
+    // how it was paid (Cash, Credit card, ...); "" = not set
+    var paidWith by rememberSaveable { mutableStateOf("") }
     val allUnaccounted by vm.unaccounted.collectAsStateWithLifecycle()
     val recentOwed = remember(allUnaccounted) {
         allUnaccounted.sortedByDescending { it.createdAt }.map { it.owedBy }.filter { it.isNotBlank() }.distinct().take(4)
@@ -90,17 +92,19 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
         else -> null
     }
 
+    fun paidLabel(): String = if (paidWith.isBlank()) "" else " · $paidWith"
+
     fun submit() {
         when {
             good.isEmpty() -> notify("Type something like “coffee 4.50”", null)
             good.size < parsed.size -> notify("Some items need an amount", null)
             receiptProblem() != null -> notify(receiptProblem()!!, null)
             else -> {
-                val made = vm.add(parsed, date, unaccounted, owedBy, note, receipts.receipts)
+                val made = vm.add(parsed, date, unaccounted, owedBy, note, receipts.receipts, paidWith)
                 tick()
                 onDismiss()
                 notify(
-                    "Added ${made.size} · ${money(made.sumOf { it.amount })}" +
+                    "Added ${made.size} · ${money(made.sumOf { it.amount })}" + paidLabel() +
                         if (unaccounted) " · unaccounted" else (vm.limitWarning(made)?.let { " · $it" } ?: ""),
                 ) { vm.remove(made) }
             }
@@ -196,6 +200,10 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
             )
 
             Gap(14)
+            // how it was paid: one dropdown, like the concessions "Paid with" in A-List
+            PaidWithPicker(paidWith, { paidWith = it })
+
+            Gap(8)
             // keep it out of the budget: a switch row instead of a chip
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
@@ -235,11 +243,11 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
                                 val wait = receiptProblem()
                                 if (wait != null) notify(wait, null)
                                 else {
-                                    val made = vm.addPreset(p, date, unaccounted, owedBy, note, receipts.receipts)
+                                    val made = vm.addPreset(p, date, unaccounted, owedBy, note, receipts.receipts, paidWith)
                                     tick()
                                     onDismiss()
                                     notify(
-                                        "Added ${p.name} · ${money(p.amount)}" +
+                                        "Added ${p.name} · ${money(p.amount)}" + paidLabel() +
                                             if (unaccounted) " · unaccounted" else (vm.limitWarning(made)?.let { " · $it" } ?: ""),
                                     ) { vm.remove(made) }
                                 }
