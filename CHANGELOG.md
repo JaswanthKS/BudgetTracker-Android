@@ -2,6 +2,10 @@
 
 All releases of Budget Tracker. Version numbers match `versionName` (and `versionCode`) in `app/build.gradle.kts`.
 
+## 1.0.13 (14)
+- Paid with: pick Cash, Credit card, Debit card, Gift card, Rewards or Other from a dropdown when adding spending or in Edit entry. It shows on entry rows, can be searched in Entries, and Insights breaks the period down by payment method.
+- Home: the Show unaccounted switch now sits above the unaccounted list, so the list opens right below it.
+
 ## 1.0.12 (13)
 - Receipts: attach up to 5 photos or PDFs to an entry from the add sheet or Edit entry. Photos keep full resolution (JPEG quality 90) and are stored in a hidden app folder in your own Google Drive. Entries with a receipt show a small receipt mark.
 

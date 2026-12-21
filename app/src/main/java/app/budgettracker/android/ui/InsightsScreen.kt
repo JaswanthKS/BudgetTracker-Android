@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.budgettracker.android.BudgetViewModel
 import app.budgettracker.android.data.Categories
+import app.budgettracker.android.data.PaidWith
 import app.budgettracker.android.data.Period
 import app.budgettracker.android.data.headlineFigures
 import app.budgettracker.android.data.inRange
@@ -249,6 +250,41 @@ fun InsightsScreen(vm: BudgetViewModel) {
                 if (i < tops.size - 1) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
+        // ---------- paid with (only once something in this period has a payment method) ----------
+        val byPay = remember(list) {
+            if (list.none { it.paidWith.isNotBlank() }) emptyList()
+            else list.groupBy { it.paidWith.ifBlank { PaidWith.NOT_SET } }
+                .map { (k, v) -> Triple(k, v.size, v.sumOf { it.amount }) }.sortedByDescending { it.third }
+        }
+        if (byPay.isNotEmpty()) {
+            Gap(12)
+            AppCard {
+                BlockTitle("Paid with")
+                val topPay = byPay.first().third.coerceAtLeast(0.01)
+                byPay.forEach { (method, count, sum) ->
+                    val muted = method == PaidWith.NOT_SET
+                    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text("$method  ×$count", fontSize = 14.sp, maxLines = 1,
+                                color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                            Gap(4)
+                            LinearProgressIndicator(
+                                progress = { (sum / topPay).toFloat() },
+                                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)),
+                                color = if (muted) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant, drawStopIndicator = {}, gapSize = 0.dp,
+                            )
+                        }
+                        Column(Modifier.width(84.dp), horizontalAlignment = Alignment.End) {
+                            Text(money(sum), fontSize = 14.sp, style = Tnum)
+                            Text(if (total > 0) "${(sum / total * 100).roundToInt()}%" else "0%", fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+
         // room for the floating bar, so the last card never hides behind it
         BottomSpace()
     }

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.budgettracker.android.data.Categories
 import app.budgettracker.android.data.Expense
+import app.budgettracker.android.data.PaidWith
 import app.budgettracker.android.data.round2
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.delay
@@ -80,6 +81,39 @@ fun CategoryPicker(
     }
 }
 
+/**
+ * "Paid with" dropdown: Not set, Cash, Credit card, Debit card, Gift card, Rewards, Other.
+ * [current] is "" when nothing is picked.
+ */
+@Composable
+fun PaidWithPicker(current: String, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.06f))
+                .clickable { open = true }.padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Paid with", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                current.ifBlank { PaidWith.NOT_SET }, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                color = if (current.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+            )
+            Text(" ▾", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            (listOf("") + PaidWith.options).forEach { o ->
+                DropdownMenuItem(
+                    text = { Text(o.ifBlank { PaidWith.NOT_SET }, fontWeight = if (o == current) FontWeight.SemiBold else FontWeight.Normal) },
+                    trailingIcon = if (o == current) { { Text("✓", color = MaterialTheme.colorScheme.primary) } } else null,
+                    onClick = { open = false; onPick(o) },
+                )
+            }
+        }
+    }
+}
+
 fun pickDate(context: Context, initial: LocalDate, onPick: (LocalDate) -> Unit) {
     DatePickerDialog(context, { _, y, m, d -> onPick(LocalDate.of(y, m + 1, d)) },
         initial.year, initial.monthValue - 1, initial.dayOfMonth).show()
@@ -91,7 +125,7 @@ fun dateChipLabel(d: LocalDate, today: LocalDate): String = when (d) {
     else -> app.budgettracker.android.data.Period.DAY.longLabel(d)
 }
 
-/** Edit name, amount, date, category, unaccounted or receipts of one entry, or delete it. */
+/** Edit name, amount, date, category, how it was paid, unaccounted or receipts of one entry, or delete it. */
 @Composable
 fun EditExpenseDialog(
     expense: Expense,
@@ -108,6 +142,7 @@ fun EditExpenseDialog(
     var note by remember { mutableStateOf(expense.note) }
     var unaccounted by remember { mutableStateOf(expense.unaccounted) }
     var owedBy by remember { mutableStateOf(expense.owedBy) }
+    var paidWith by remember { mutableStateOf(expense.paidWith) }
     val amt = amount.toDoubleOrNull()
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -131,6 +166,7 @@ fun EditExpenseDialog(
                     Text("Every “${name.trim()}” will use this category from now on.", fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (!expense.income) {
+                    PaidWithPicker(paidWith, { paidWith = it })
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Unaccounted")
@@ -156,7 +192,7 @@ fun EditExpenseDialog(
                             name = name.trim(), amount = round2(amt ?: expense.amount), date = date.toString(), category = category,
                             note = note.trim(), unaccounted = unaccounted, owedBy = owed,
                             settled = expense.settled && owed.isNotEmpty() && owed == expense.owedBy,
-                            receipts = receipts.receipts,
+                            receipts = receipts.receipts, paidWith = if (expense.income) expense.paidWith else paidWith,
                         ),
                         category != expense.category,
                     )
