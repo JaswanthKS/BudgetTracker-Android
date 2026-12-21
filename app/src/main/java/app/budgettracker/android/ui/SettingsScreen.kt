@@ -87,14 +87,14 @@ import app.budgettracker.android.data.round2
 import java.time.LocalDate
 
 /** 1 -> "1st", 22 -> "22nd", 13 -> "13th". */
-private fun ordinal(n: Int): String {
+internal fun ordinal(n: Int): String {
     val suffix = if (n % 100 in 11..13) "th" else when (n % 10) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" }
     return "$n$suffix"
 }
 
 /** A dropdown that looks like a text field, so it lines up with the fields beside it. */
 @Composable
-private fun DropdownField(text: String, options: List<String>, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
+internal fun DropdownField(text: String, options: List<String>, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         OutlinedButton(
@@ -501,6 +501,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
             }
             Gap(12)
         }
+        "payments" -> SubPage("Payment methods", { page = "main" }) { PaymentMethodsPage(vm, notify) }
         "currency" -> SubPage("Currency and region", { page = "main" }) {
             AppCard {
         // ---------- currency ----------
@@ -802,7 +803,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
                     SettingIcon(Icons24.RECEIPT, MaterialTheme.colorScheme.tertiary)
                     Column(Modifier.weight(1f)) {
                         Text("Bill alerts", fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        Text(if (Alerts.bills) "A morning heads-up when a bill is due today or tomorrow" else "Off", fontSize = 13.sp,
+                        Text(if (Alerts.bills) "A morning heads-up when a bill or card payment is coming up" else "Off", fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     androidx.compose.material3.Switch(checked = Alerts.bills, onCheckedChange = { turnAlert("bills", it) })
@@ -867,6 +868,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
             val rows = listOf(
                 Triple("Budget, buttons and bills", if (settings.budget > 0) "${money(settings.budget)} / month" else "Not set", "budget"),
                 Triple("Categories", if (settings.customCategories.isEmpty() && settings.learn.isEmpty()) "Add your own" else "${settings.customCategories.size} yours", "categories"),
+                Triple("Payment methods", settings.defaultPaidWith.ifBlank { null }?.let { "Default: $it" } ?: "Cards, cash and more", "payments"),
                 Triple("Currency and region", CurrencyPref.current.code, "currency"),
                 Triple("Currency converter", "Daily rates", "converter"),
                 Triple("Appearance", Appearance.sky?.label ?: if (Appearance.dynamic) "Wallpaper colors" else Appearance.mode.label, "appearance"),
@@ -875,7 +877,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
             )
             SettingsHeader("Manage")
             val pageIcons = mapOf(
-                "budget" to Icons24.WALLET, "categories" to Icons24.TAG, "currency" to Icons24.GLOBE, "converter" to Icons24.SWAP,
+                "budget" to Icons24.WALLET, "categories" to Icons24.TAG, "payments" to Icons24.CARD, "currency" to Icons24.GLOBE, "converter" to Icons24.SWAP,
                 "appearance" to Icons24.PALETTE, "data" to Icons24.DOWNLOAD, "help" to Icons24.HELP,
             )
             Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {

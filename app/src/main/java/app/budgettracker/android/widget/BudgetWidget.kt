@@ -104,7 +104,7 @@ class AddFromWidget : ActionCallback {
         val amount = parameters[KeyAmount] ?: return
         val uid = Firebase.auth.currentUser?.uid ?: return
         val e = Expense(date = LocalDate.now().toString(), name = name, amount = amount,
-            category = parameters[KeyCategory] ?: "Other")
+            category = parameters[KeyCategory] ?: "Other", paidWith = WidgetStore.read(context).paidWith)
         WidgetStore.addToToday(context, amount)
         BudgetWidget().update(context, glanceId)
         Repo(uid).addAndWait(listOf(e))

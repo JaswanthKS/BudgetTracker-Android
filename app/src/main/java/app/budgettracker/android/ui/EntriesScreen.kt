@@ -37,6 +37,7 @@ import app.budgettracker.android.BudgetViewModel
 import app.budgettracker.android.data.Categories
 import app.budgettracker.android.data.DAY_HEADER_FMT
 import app.budgettracker.android.data.Expense
+import app.budgettracker.android.data.PaidWith
 import app.budgettracker.android.data.money
 import java.time.LocalDate
 
@@ -57,13 +58,23 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
     var query by rememberSaveable { mutableStateOf("") }
     var periodIdx by rememberSaveable { mutableStateOf(0) }
     var catIdx by rememberSaveable { mutableStateOf(0) }
+    // the payment method to show: null = any, "" = entries with none set
+    var payFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var sortIdx by rememberSaveable { mutableStateOf(0) }
     var editing by remember { mutableStateOf<Expense?>(null) }
     val today = rememberToday()
 
     val categoryOptions = listOf("All categories") + Categories.names
+    // methods in use now, plus any older ones that entries still carry
+    val methods = PaidWith.methods
+    val payLabels = remember(items, methods, payFilter) {
+        val used = items.map { it.paidWith }.filter { it.isNotBlank() }.toSet()
+        (methods.filter { !it.hidden || it.label in used }.map { it.label } + used.sorted() + listOfNotNull(payFilter?.ifBlank { null })).distinct()
+    }
+    val payOptions = listOf("Any payment") + payLabels + PaidWith.NOT_SET
+    val payIdx = when (val f = payFilter) { null -> 0; "" -> payOptions.lastIndex; else -> payLabels.indexOf(f) + 1 }
     val q = query.trim().lowercase()
-    val shown = remember(items, q, periodIdx, catIdx, today, categoryOptions) {
+    val shown = remember(items, q, periodIdx, catIdx, payFilter, today, categoryOptions) {
         val (from, until) = when (periodIdx) {
             0 -> today.withDayOfMonth(1) to today.plusDays(1)
             1 -> today.withDayOfMonth(1).minusMonths(1) to today.withDayOfMonth(1)
@@ -74,7 +85,7 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
         val a = from.toString(); val z = until.toString()
         val cat = if (catIdx == 0) null else categoryOptions.getOrNull(catIdx)
         items.filter {
-            it.date >= a && it.date < z && (cat == null || it.category == cat) &&
+            it.date >= a && it.date < z && (cat == null || it.category == cat) && (payFilter == null || it.paidWith == payFilter) &&
                 (q.isEmpty() || "${it.name} ${it.category} ${it.note} ${it.paidWith}".lowercase().contains(q))
         }
     }
@@ -99,9 +110,13 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
             leadingIcon = { PathIcon(Icons24.SEARCH, MaterialTheme.colorScheme.onSurfaceVariant, 18.dp, 2f) },
         )
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterDropdown("Period", PERIODS, periodIdx, { periodIdx = it }, Modifier.weight(1.2f))
-            FilterDropdown("Category", categoryOptions, catIdx.coerceIn(0, categoryOptions.lastIndex), { catIdx = it }, Modifier.weight(1.3f))
-            FilterDropdown("Sort", SORTS, sortIdx, { sortIdx = it }, Modifier.weight(0.95f))
+            FilterDropdown("Period", PERIODS, periodIdx, { periodIdx = it }, Modifier.weight(1f))
+            FilterDropdown("Category", categoryOptions, catIdx.coerceIn(0, categoryOptions.lastIndex), { catIdx = it }, Modifier.weight(1.2f))
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterDropdown("Paid with", payOptions, payIdx,
+                { i -> payFilter = when (i) { 0 -> null; payOptions.lastIndex -> ""; else -> payOptions[i] } }, Modifier.weight(1.2f))
+            FilterDropdown("Sort", SORTS, sortIdx, { sortIdx = it }, Modifier.weight(1f))
         }
         ConnectedButtonGroup(
             listOf("Counted", "Unaccounted"), if (showUn) 1 else 0, { showUn = it == 1 },
@@ -116,7 +131,7 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
             if (items.isEmpty()) Icons24.PLUS else Icons24.SEARCH,
             if (items.isEmpty()) (if (showUn) "No unaccounted spending" else "No entries yet") else "Nothing matches",
             if (items.isEmpty()) (if (showUn) "Turn on Unaccounted when adding or editing an entry to keep it out of your budget." else "Tap + and type something like “coffee 4.50”.")
-            else "Try another period or category, or clear the search.",
+            else "Try another period, category or payment method, or clear the search.",
         )
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
             sections.forEach { s ->

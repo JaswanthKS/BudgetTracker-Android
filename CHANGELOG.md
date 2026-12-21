@@ -2,6 +2,14 @@
 
 All releases of Budget Tracker. Version numbers match `versionName` (and `versionCode`) in `app/build.gradle.kts`.
 
+## 1.0.14 (15)
+- Your own payment methods: add as many cards and accounts as you use in Settings → Payment methods, or with **+ Add new** in the Paid with dropdown. Each can have a color, its last 4 digits and, for credit cards, a bill due date.
+- Edit, reorder, hide or remove methods. Renaming one updates the entries that used it; hiding or removing one leaves them as they are.
+- Default payment method, used for new spending, one-tap buttons and the widget.
+- Type how and when you paid: `uber 20 amex yesterday`. The preview shows what was understood.
+- Entries: filter by payment method. Insights shows each method in its own color.
+- Bill alerts also remind you 3 days before, the day before and on the day a credit card bill is due.
+
 ## 1.0.13 (14)
 - Paid with: pick Cash, Credit card, Debit card, Gift card, Rewards or Other from a dropdown when adding spending or in Edit entry. It shows on entry rows, can be searched in Entries, and Insights breaks the period down by payment method.
 - Home: the Show unaccounted switch now sits above the unaccounted list, so the list opens right below it.

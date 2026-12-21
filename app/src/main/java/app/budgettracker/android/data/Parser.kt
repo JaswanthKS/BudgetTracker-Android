@@ -3,6 +3,7 @@ package app.budgettracker.android.data
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import java.time.LocalDate
 import kotlin.math.roundToLong
 
 /**
@@ -64,30 +65,120 @@ data class Parsed(
     val name: String = "",
     val amount: Double = 0.0,
     val category: String = Categories.OTHER,
+    /** payment method typed with this item, e.g. "uber 20 amex"; empty when none was */
+    val paidWith: String = "",
+    /** day typed with this item ("yesterday"); null when none was */
+    val date: LocalDate? = null,
 )
 
 private val NUMBER = Regex("""[$₹€£]?\s*(\d+(?:\.\d+)?|\.\d+)""")
 
 fun round2(x: Double): Double = (x * 100).roundToLong() / 100.0
 
+/** Words that say "the next word is how I paid". */
+private const val PAY_WORDS = "with|on|using|via|by"
+
+/** Text with any payment method and day taken off its end. */
+private class Tail(val rest: String, val pay: String, val date: LocalDate?)
+
+/** The typed words that mean each method, longest first so "chase 4417" wins over "chase". */
+private fun payWords(methods: List<PayMethod>): List<Pair<String, PayMethod>> =
+    methods.filterNot { it.hidden || it.id == "b-other" }
+        .flatMap { m -> listOf(m.label, m.name).distinct().map { it.lowercase() to m } }
+        .sortedByDescending { it.first.length }
+
+/**
+ * Takes "amex", "on amex", "yesterday" and so on off the end of [text], in any order.
+ * A method the person added counts on its own. The built-in ones are everyday words (cash, gift card), so they
+ * only count right after the amount or after a word like "with". [strict] is for text before the amount: every method needs such a word, and "today" stays (USA Today 5).
+ */
+private fun takeTail(text: String, words: List<Pair<String, PayMethod>>, today: LocalDate, strict: Boolean): Tail {
+    var rest = text
+    var pay = ""
+    var date: LocalDate? = null
+    while (true) {
+        val low = rest.lowercase()
+        if (date == null) {
+            val d = Regex(if (strict) """\s(yesterday)$""" else """\s(yesterday|today)$""").find(low)
+            if (d != null) {
+                date = if (d.groupValues[1] == "today") today else today.minusDays(1)
+                rest = rest.substring(0, d.range.first).trimEnd()
+                continue
+            }
+        }
+        if (pay.isEmpty()) {
+            val hit = words.firstNotNullOfOrNull { (w, m) ->
+                val at = Regex("""\s(?:($PAY_WORDS)\s)?${Regex.escape(w)}$""").find(low) ?: return@firstNotNullOfOrNull null
+                val said = at.groupValues[1].isNotEmpty()
+                val before = rest.substring(0, at.range.first).trimEnd()
+                val afterAmount = before.lastOrNull()?.isDigit() == true
+                if (said || (!strict && (!m.builtIn || afterAmount))) before to m else null
+            }
+            if (hit != null) {
+                rest = hit.first
+                pay = hit.second.label
+                continue
+            }
+        }
+        return Tail(rest, pay, date)
+    }
+}
+
 /**
  * "path 3.25, washing 5, nyc subway" -> items.
  * Amount can go before or after the name; a name with no amount uses its one-tap price.
+ * An item can end with how it was paid and the day: "uber 20 amex yesterday". The preview shows what was understood.
  */
-fun parseEntry(text: String, presets: List<Preset>, learn: Map<String, String>): List<Parsed> =
-    text.split(',', '\n', ';').map { it.trim() }.filter { it.isNotEmpty() }.map { raw ->
-        val matches = NUMBER.findAll(raw).toList()
-        if (matches.isEmpty()) {
-            val key = raw.lowercase().replace(Regex("""\s+"""), " ")
-            val p = presets.firstOrNull { it.name.lowercase() == key }
-            if (p != null) Parsed(raw, true, p.name, p.amount, Categories.of(p.name, learn))
-            else Parsed(raw, false)
-        } else {
-            val m = matches.last()
-            val amount = round2(m.groupValues[1].toDouble())
-            val rest = (raw.substring(0, m.range.first) + " " + raw.substring(m.range.last + 1))
-                .replace("$", "").replace(Regex("""\s+"""), " ").trim()
-            val name = niceName(rest.ifEmpty { "Misc" })
-            Parsed(raw, amount > 0, name, amount, Categories.of(name, learn))
+fun parseEntry(
+    text: String, presets: List<Preset>, learn: Map<String, String>,
+    methods: List<PayMethod> = emptyList(), today: LocalDate = LocalDate.now(),
+): List<Parsed> {
+    val words = payWords(methods)
+    return text.split(',', '\n', ';').map { it.trim().replace(Regex("""\s+"""), " ") }.filter { it.isNotEmpty() }
+        .map { parseItem(it, presets, learn, words, today) }
+}
+
+private fun parseItem(
+    raw: String, presets: List<Preset>, learn: Map<String, String>, words: List<Pair<String, PayMethod>>, today: LocalDate,
+): Parsed {
+    fun preset(key: String) = presets.firstOrNull { it.name.equals(key, ignoreCase = true) }
+
+    // a one-tap name on its own always wins, even if it ends like a payment method
+    preset(raw)?.let { return Parsed(raw, true, it.name, it.amount, Categories.of(it.name, learn)) }
+
+    val end = takeTail(raw, words, today, strict = false)
+    val number = NUMBER.findAll(end.rest).lastOrNull()
+    if (number == null) {
+        val p = preset(end.rest)
+        if (p != null) return Parsed(raw, true, p.name, p.amount, Categories.of(p.name, learn), end.pay, end.date)
+    } else {
+        var before = end.rest.substring(0, number.range.first).trim()
+        val after = end.rest.substring(number.range.last + 1).trim()
+        var pay = end.pay
+        var date = end.date
+        if (after.isEmpty()) {
+            // "uber yesterday 20", "uber on amex 20"
+            val mid = takeTail(before, words, today, strict = true)
+            if (pay.isEmpty() || mid.pay.isEmpty()) {
+                before = mid.rest
+                pay = pay.ifEmpty { mid.pay }
+                date = date ?: mid.date
+            }
         }
+        val name = "$before $after".replace("$", "").trim()
+        // if nothing is left to name the item ("20 amex"), the words were the item itself
+        if (name.isNotEmpty()) return item(raw, name, number, learn, pay, date)
     }
+
+    // read it plainly, without a payment method or day
+    val m = NUMBER.findAll(raw).lastOrNull() ?: return Parsed(raw, false)
+    val rest = (raw.substring(0, m.range.first) + " " + raw.substring(m.range.last + 1))
+        .replace("$", "").replace(Regex("""\s+"""), " ").trim()
+    return item(raw, rest.ifEmpty { "Misc" }, m, learn, "", null)
+}
+
+private fun item(raw: String, name: String, number: MatchResult, learn: Map<String, String>, pay: String, date: LocalDate?): Parsed {
+    val amount = round2(number.groupValues[1].toDouble())
+    val nice = niceName(name)
+    return Parsed(raw, amount > 0, nice, amount, Categories.of(nice, learn), pay, date)
+}

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.12-blue" alt="Version 1.0.12">
+  <img src="https://img.shields.io/badge/version-1.0.14-blue" alt="Version 1.0.14">
   <img src="https://img.shields.io/badge/platform-Android%208.0%2B-brightgreen" alt="Android 8.0+">
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF" alt="Kotlin and Jetpack Compose">
   <img src="https://img.shields.io/badge/Firebase-Auth%20%7C%20Firestore-FFCA28" alt="Firebase">
@@ -17,7 +17,7 @@
 
 ---
 
-[Android build](app/build.gradle.kts) · **1.0.12** (code 13) · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Account deletion](DELETE_ACCOUNT.md)
+[Android build](app/build.gradle.kts) · **1.0.14** (code 15) · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Account deletion](DELETE_ACCOUNT.md)
 
 Each person signs in with their own Google account and gets a private tracker. Every phone signed in to the same account shows the same data, kept in sync, and it works offline. There's no bank linking and no ads.
 
@@ -40,18 +40,18 @@ Each person signs in with their own Google account and gets a private tracker. E
 - **One-tap buttons** with fixed prices that each person sets up, shown as a **Quick add** row on Home and on a home-screen widget.
 - **Notes** and **receipts** on entries. Attach up to 5 photos or PDFs per entry, kept at full quality in a hidden app folder in the person's own Google Drive.
 - **Unaccounted spends** that stay out of every total and the budget, with who owes you and a **Paid back** mark.
-- **Paid with:** pick Cash, Credit card, Debit card, Gift card, Rewards or Other from a dropdown; Insights shows the split.
+- **Paid with:** pick Cash, Credit card, Debit card and so on, or add your own cards and accounts with a color, last 4 digits and bill due date. Set a default, or type it: `uber 20 amex yesterday`. Insights shows the split.
 
 **Seeing where it goes**
 - **Home:** this month's budget at a glance, a safe amount per day, where the month is heading, and today, this week and this year compared with the same point last period.
-- **Entries:** search (including notes and payment method), filter by period, category or counted/unaccounted, sort, and swipe to delete with Undo.
+- **Entries:** search (including notes and payment method), filter by period, category, payment method or counted/unaccounted, sort, and swipe to delete with Undo.
 - **Insights:** charts by category over time, compared with the previous period or the same period last year.
 - **Rewind:** a month or the whole year in a few big numbers, shareable as an image.
 
 **Planning**
 - Monthly budget with optional **rollover** or a budget for just one month.
 - **Recurring bills**, **category limits**, **income** and **savings goals**.
-- Optional morning alerts for bills due and categories near their limit, a **weekly summary** on Sundays and a **no-spend streak**.
+- Optional morning alerts for bills and credit card payments due and categories near their limit, a **weekly summary** on Sundays and a **no-spend streak**.
 - **Per-person currency** and a USD/INR **currency converter** with daily reference rates (last rate kept for offline use).
 
 **Look and safety**
@@ -124,7 +124,7 @@ One-time setup for a new Firebase project. The free Spark plan is enough.
 
 ```
 users/{uid}/months/{yyyy-MM}   one document per month holding that month's expenses
-users/{uid}/meta/settings      budget, one-tap buttons, learned categories
+users/{uid}/meta/settings      budget, one-tap buttons, learned categories, payment methods
 ```
 
 Receipts aren't in Firestore: each entry keeps only the Drive file ids (`rc`). The files live in the person's Google Drive hidden app folder (`appDataFolder`), and a copy is cached on each phone after it's first opened.

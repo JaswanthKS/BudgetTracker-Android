@@ -271,7 +271,7 @@ fun InsightsScreen(vm: BudgetViewModel) {
                             LinearProgressIndicator(
                                 progress = { (sum / topPay).toFloat() },
                                 modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)),
-                                color = if (muted) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary,
+                                color = if (muted) MaterialTheme.colorScheme.outline else payColor(method),
                                 trackColor = MaterialTheme.colorScheme.surfaceVariant, drawStopIndicator = {}, gapSize = 0.dp,
                             )
                         }

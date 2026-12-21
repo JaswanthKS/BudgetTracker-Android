@@ -135,6 +135,12 @@ class Repo(uid: String) {
         settingsDoc.set(mapOf("customCategories" to list.map { it.toMap() }), SetOptions.merge()).reportFailure("save settings")
     }
 
+    fun setPayMethods(list: List<PayMethod>) {
+        settingsDoc.set(mapOf("payMethods" to list.map { it.toMap() }), SetOptions.merge()).reportFailure("save settings")
+    }
+
+    fun setDefaultPay(id: String) { settingsDoc.set(mapOf("defaultPay" to id), SetOptions.merge()).reportFailure("save settings") }
+
     fun setGoals(list: List<Goal>) {
         settingsDoc.set(mapOf("goals" to list.map { it.toMap() }), SetOptions.merge()).reportFailure("save settings")
     }

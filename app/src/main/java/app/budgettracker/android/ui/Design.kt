@@ -106,6 +106,7 @@ object Icons24 {
     const val WEEK = "M5 6h14v14H5z M5 10h14 M9 3v4 M15 3v4 M8.5 14h7"
     const val LOCK = "M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3"
     const val WALLET = "M4 7a2 2 0 0 1 2-2h12v3 M4 7v11a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2z M16.5 14.5h.01"
+    const val CARD = "M3 6h18v12H3z M3 10h18 M7 14.5h3"
     const val TAG = "M4 12V5a1 1 0 0 1 1-1h7l8 8-8 8z M8 8h.01"
     const val GLOBE = "M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18z M3 12h18 M12 3a14 14 0 0 1 0 18 M12 3a14 14 0 0 0 0 18"
     const val SWAP = "M7 4L3 8l4 4 M3 8h14 M17 20l4-4-4-4 M21 16H7"
@@ -279,6 +280,7 @@ fun EditEntryHost(vm: BudgetViewModel, notify: Notify, editing: Expense?, onClos
     EditExpenseDialog(
         expense = e,
         receipts = receipts,
+        onAddPayMethod = vm::addPayMethod,
         onDismiss = onClose,
         onSave = { updated, catChanged ->
             vm.update(e, updated)

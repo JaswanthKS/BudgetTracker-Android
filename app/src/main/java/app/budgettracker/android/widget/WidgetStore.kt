@@ -13,11 +13,11 @@ object WidgetStore {
     private const val PREFS = "budget_widget"
 
     data class Button(val name: String, val amount: Double, val category: String)
-    data class Snapshot(val signedIn: Boolean, val todayTotal: Double, val buttons: List<Button>)
+    data class Snapshot(val signedIn: Boolean, val todayTotal: Double, val buttons: List<Button>, val paidWith: String = "")
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun save(context: Context, signedIn: Boolean, todayTotal: Double, buttons: List<Button>) {
+    fun save(context: Context, signedIn: Boolean, todayTotal: Double, buttons: List<Button>, paidWith: String = "") {
         prefs(context).edit()
             .putBoolean("signedIn", signedIn)
             .putString("date", LocalDate.now().toString())
@@ -25,6 +25,7 @@ object WidgetStore {
             .putString("buttons", JSONArray(buttons.map {
                 JSONObject().put("n", it.name).put("a", it.amount).put("c", it.category)
             }).toString())
+            .putString("paidWith", paidWith)
             .apply()
     }
 
@@ -39,7 +40,7 @@ object WidgetStore {
                 Button(o.getString("n"), o.getDouble("a"), o.optString("c", "Other"))
             }
         }.getOrDefault(emptyList())
-        return Snapshot(p.getBoolean("signedIn", false), total, buttons)
+        return Snapshot(p.getBoolean("signedIn", false), total, buttons, p.getString("paidWith", null).orEmpty())
     }
 
     /** Bumps today's total right away after a tap, before the app has synced. */
