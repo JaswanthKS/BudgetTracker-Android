@@ -82,4 +82,9 @@ dependencies {
     // and reading a photo's rotation so receipts are saved upright
     implementation("com.google.android.gms:play-services-auth:21.4.0")
     implementation("androidx.exifinterface:exifinterface:1.3.7")
+
+    testImplementation("junit:junit:4.13.2")
+    // the real JSON and file code in unit tests, without a phone
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core:1.6.1")
 }
