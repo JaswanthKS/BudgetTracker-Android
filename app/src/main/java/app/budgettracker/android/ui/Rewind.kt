@@ -52,8 +52,12 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import app.budgettracker.android.data.Expense
+import app.budgettracker.android.data.MonthStart
 import app.budgettracker.android.data.Report
+import app.budgettracker.android.data.budgetMonthOf
+import app.budgettracker.android.data.buildRewind
 import app.budgettracker.android.data.money
+import app.budgettracker.android.data.rewindLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -61,94 +65,22 @@ import java.io.File
 import java.time.LocalDate
 import java.time.Month
 import java.time.format.TextStyle
-import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.roundToInt
-
-private class RewindData(
-    val count: Int,
-    val total: Double,
-    val change: Int?,
-    val prevName: String,
-    val stats: List<Pair<String, String>>,
-    val cats: List<Pair<String, Double>>,
-    val bars: List<Double>?,
-)
-
-private fun monthName(m: Int) = Month.of(m).getDisplayName(TextStyle.FULL, Locale.US)
-
-private fun buildRewind(items: List<Expense>, year: Int, month: Int, today: LocalDate): RewindData {
-    val yearMode = month == 0
-    val prefix = if (yearMode) String.format(Locale.US, "%04d", year) else String.format(Locale.US, "%04d-%02d", year, month)
-    val list = items.filter { it.date.startsWith(prefix) }
-    val total = list.sumOf { it.amount }
-
-    val start = if (yearMode) LocalDate.of(year, 1, 1) else LocalDate.of(year, month, 1)
-    val end = if (yearMode) LocalDate.of(year, 12, 31) else start.withDayOfMonth(start.lengthOfMonth())
-    val last = if (end.isAfter(today)) today else end
-    val days = if (last.isBefore(start)) 0 else ChronoUnit.DAYS.between(start, last).toInt() + 1
-    val noSpend = (days - list.map { it.date }.distinct().size).coerceAtLeast(0)
-
-    var change: Int? = null
-    var prevName = ""
-    if (!yearMode) {
-        val prev = start.minusMonths(1)
-        val prevPrefix = String.format(Locale.US, "%04d-%02d", prev.year, prev.monthValue)
-        val prevTotal = items.filter { it.date.startsWith(prevPrefix) }.sumOf { it.amount }
-        if (prevTotal > 0.005) change = ((total - prevTotal) / prevTotal * 100).roundToInt()
-        prevName = monthName(prev.monthValue)
-    }
-
-    val cats = list.groupBy { it.category }.map { (c, v) -> c to v.sumOf { it.amount } }.sortedByDescending { it.second }
-    val topCat = cats.firstOrNull()?.first ?: "-"
-    val biggest = list.maxByOrNull { it.amount }
-    val biggestText = if (biggest != null) "${money(biggest.amount)} ${biggest.name}" else "-"
-
-    val stats: List<Pair<String, String>>
-    var bars: List<Double>? = null
-    if (yearMode) {
-        val totals = (1..12).map { m -> list.filter { it.date.substring(5, 7).toIntOrNull() == m }.sumOf { it.amount } }
-        bars = totals
-        val monthsElapsed = if (year == today.year) today.monthValue else 12
-        val spending = totals.withIndex().filter { it.value > 0.005 }
-        val priciest = spending.maxByOrNull { it.value }
-        val cheapest = spending.minByOrNull { it.value }
-        stats = listOf(
-            "Average month" to money(if (monthsElapsed > 0) total / monthsElapsed else 0.0),
-            "Priciest month" to (priciest?.let { monthName(it.index + 1) + " (" + money(it.value) + ")" } ?: "-"),
-            "Cheapest month" to (cheapest?.let { monthName(it.index + 1) + " (" + money(it.value) + ")" } ?: "-"),
-            "Top category" to topCat,
-            "Biggest buy" to biggestText,
-            "No-spend days" to "$noSpend",
-        )
-    } else {
-        val often = list.groupBy { it.name.trim().lowercase() }.filter { it.value.size >= 2 }.maxByOrNull { it.value.size }
-        val busiest = list.groupBy { LocalDate.parse(it.date).dayOfWeek }
-            .mapValues { e -> e.value.sumOf { it.amount } }.maxByOrNull { it.value }
-        stats = listOf(
-            "Top category" to topCat,
-            "Biggest buy" to biggestText,
-            "Per day" to money(if (days > 0) total / days else 0.0),
-            "No-spend days" to "$noSpend",
-            "Most often" to (often?.let { it.value.first().name + " (${it.value.size}x)" } ?: "-"),
-            "Busiest day" to (busiest?.key?.getDisplayName(TextStyle.FULL, Locale.US) ?: "-"),
-        )
-    }
-    return RewindData(list.size, total, change, prevName, stats, cats, bars)
-}
 
 /** Full-screen "Rewind": a month (or the whole year) in a few big numbers, shareable as an image. */
 @Composable
 fun RewindDialog(items: List<Expense>, onClose: () -> Unit) {
     val today = rememberToday()
-    val years = remember(items, today) {
-        (items.mapNotNull { it.date.take(4).toIntOrNull() } + today.year).distinct().sortedDescending()
+    val years = remember(items, today, MonthStart.day) {
+        (items.flatMap { e -> LocalDate.parse(e.date).let { listOf(it.year, budgetMonthOf(it).year) } } + today.year).distinct().sortedDescending()
     }
-    var year by remember { mutableIntStateOf(today.year) }
-    var month by remember { mutableIntStateOf(today.monthValue) } // 0 = the whole year
+    val now = budgetMonthOf(today)
+    var year by remember { mutableIntStateOf(now.year) }
+    var month by remember { mutableIntStateOf(now.monthValue) } // 0 = the whole year
     val data = remember(items, year, month, today) { buildRewind(items, year, month, today) }
     val yearMode = month == 0
-    val label = if (yearMode) "$year" else monthName(month) + if (year != today.year) " $year" else ""
+    val label = rewindLabel(year, month, today)
 
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -219,12 +151,12 @@ fun RewindDialog(items: List<Expense>, onClose: () -> Unit) {
                     Text(if (yearMode) "$year in Review" else "Budget Rewind", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
                     if (data.count == 0) {
                         Spacer(Modifier.height(12.dp))
-                        Text("Nothing spent in $label.", color = Color.White.copy(alpha = 0.75f), fontSize = 16.sp)
+                        Text(if (yearMode || MonthStart.day == 1) "Nothing spent in $label." else "Nothing spent, $label.", color = Color.White.copy(alpha = 0.75f), fontSize = 16.sp)
                     } else {
                         Spacer(Modifier.height(6.dp))
                         Text("You spent", color = Color.White.copy(alpha = 0.9f), fontSize = 18.sp)
                         Text(money(data.total), color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.ExtraBold)
-                        Text(if (yearMode) "across ${data.count} entries" else "in $label", color = Color.White.copy(alpha = 0.9f), fontSize = 18.sp)
+                        Text(if (yearMode) "across ${data.count} entries" else if (MonthStart.day == 1) "in $label" else label, color = Color.White.copy(alpha = 0.9f), fontSize = 18.sp)
                         data.change?.let { pct ->
                             Spacer(Modifier.height(10.dp))
                             Text(
@@ -247,7 +179,7 @@ fun RewindDialog(items: List<Expense>, onClose: () -> Unit) {
 
                         val bars = data.bars
                         if (bars != null) {
-                            Text("Spending by month", color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(if (MonthStart.day == 1) "Spending by month" else "Spending by calendar month", color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(8.dp))
                             val max = (bars.maxOrNull() ?: 0.0).coerceAtLeast(0.01)
                             Row(Modifier.fillMaxWidth().height(80.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {

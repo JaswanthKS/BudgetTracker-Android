@@ -7,7 +7,7 @@ import java.time.YearMonth
 
 private fun cents(x: Double): Double = Math.round(x * 100) / 100.0
 
-/** The budget that applies to [month]: one set just for that month, or the usual monthly budget. */
+/** The budget that applies to [month] (a budget month, see [budgetMonthOf]): one set just for that month, or the usual monthly budget. */
 fun baseBudgetFor(s: Settings, month: YearMonth): Double = s.monthBudgets[month.toString()] ?: s.budget
 
 /**
@@ -20,8 +20,8 @@ fun carryIn(s: Settings, items: List<Expense>, month: YearMonth): Double {
     val prev = month.minusMonths(1)
     val prevBudget = baseBudgetFor(s, prev)
     if (prevBudget <= 0) return 0.0
-    val key = prev.toString()
-    val prevItems = items.filter { it.date.startsWith(key) }
+    val from = prev.atDay(MonthStart.day)
+    val prevItems = items.inRange(from, from.plusMonths(1))
     if (prevItems.isEmpty()) return 0.0
     return cents(maxOf(0.0, prevBudget - prevItems.sumOf { it.amount }))
 }
@@ -34,7 +34,7 @@ fun effectiveBudget(s: Settings, items: List<Expense>, month: YearMonth): Double
 
 // ---------- streaks and the weekly summary ----------
 
-/** No-spend days: the current run, and how many so far this month. Only finished days count (through yesterday). */
+/** No-spend days: the current run, and how many so far this (budget) month. Only finished days count (through yesterday). */
 data class Streak(val current: Int, val thisMonth: Int)
 
 /**
@@ -48,7 +48,7 @@ fun noSpendStreak(items: List<Expense>, today: LocalDate): Streak {
     var day = today.minusDays(1)
     var current = 0
     while (!day.isBefore(first) && day.toString() !in spendDays) { current++; day = day.minusDays(1) }
-    val monthStart = today.withDayOfMonth(1)
+    val monthStart = monthStartOf(today)
     var d = if (first.isAfter(monthStart)) first else monthStart
     var inMonth = 0
     while (d.isBefore(today)) { if (d.toString() !in spendDays) inMonth++; d = d.plusDays(1) }

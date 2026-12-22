@@ -4,6 +4,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
@@ -21,7 +22,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * merged one at a time. So two phones on the same account, or a phone that was offline, can't
  * wipe out each other's entries; Firestore combines the changes when it syncs.
  */
-class Repo(uid: String) {
+class Repo(uid: String) : Store {
     private val db = Firebase.firestore
     private val user = db.collection("users").document(uid)
     private val months = user.collection("months")
@@ -52,7 +53,7 @@ class Repo(uid: String) {
 
     // ---------- expenses ----------
 
-    fun add(list: List<Expense>) {
+    override fun add(list: List<Expense>) {
         list.forEach { stored[it.id] = it.toMap() }
         list.groupBy { it.month }.forEach { (m, l) ->
             l.chunked(200).forEach { chunk ->
@@ -80,7 +81,7 @@ class Repo(uid: String) {
         }
     }
 
-    fun remove(list: List<Expense>) {
+    override fun remove(list: List<Expense>) {
         list.groupBy { it.month }.forEach { (m, l) ->
             l.chunked(200).forEach { chunk ->
                 months.document(m).update("items", FieldValue.arrayRemove(*chunk.map { storedForm(it) }.toTypedArray()))
@@ -91,7 +92,7 @@ class Repo(uid: String) {
     }
 
     /** Edit entries: each old version is removed and the new one added, together in one batch. */
-    fun replace(pairs: List<Pair<Expense, Expense>>) {
+    override fun replace(pairs: List<Pair<Expense, Expense>>) {
         pairs.chunked(200).forEach { chunk ->
             val batch = db.batch()
             chunk.forEach { (old, _) -> batch.update(months.document(old.month), "items", FieldValue.arrayRemove(storedForm(old))) }
@@ -103,53 +104,73 @@ class Repo(uid: String) {
         }
     }
 
+    override fun swap(out: List<Expense>, into: List<Expense>) {
+        val batch = db.batch()
+        out.forEach { batch.update(months.document(it.month), "items", FieldValue.arrayRemove(storedForm(it))) }
+        into.forEach { batch.set(months.document(it.month), mapOf("items" to FieldValue.arrayUnion(it.toMap())), SetOptions.merge()) }
+        batch.commit().reportFailure("save split")
+        out.forEach { stored.remove(it.id) }
+        into.forEach { stored[it.id] = it.toMap() }
+    }
+
+    /** The settings as the server has them now (not the phone's copy). Fails without a connection. */
+    suspend fun settingsFromServer(): Settings {
+        months.get(Source.SERVER).await() // also brings the entries up to date
+        return Settings.fromMap(settingsDoc.get(Source.SERVER).await().data)
+    }
+
     // ---------- settings: each field merged on its own ----------
 
-    fun setCurrency(code: String) { settingsDoc.set(mapOf("currency" to code), SetOptions.merge()).reportFailure("save settings") }
+    override fun setCurrency(code: String) { settingsDoc.set(mapOf("currency" to code), SetOptions.merge()).reportFailure("save settings") }
 
-    fun setBudget(b: Double) { settingsDoc.set(mapOf("budget" to b), SetOptions.merge()).reportFailure("save settings") }
+    override fun setBudget(b: Double) { settingsDoc.set(mapOf("budget" to b), SetOptions.merge()).reportFailure("save settings") }
 
-    fun setRollover(on: Boolean) { settingsDoc.set(mapOf("rollover" to on), SetOptions.merge()).reportFailure("save settings") }
+    override fun setRollover(on: Boolean) { settingsDoc.set(mapOf("rollover" to on), SetOptions.merge()).reportFailure("save settings") }
+
+    override fun setMonthStart(day: Int) { settingsDoc.set(mapOf("monthStart" to day), SetOptions.merge()).reportFailure("save settings") }
 
     /** amount <= 0 removes the one-month budget, so the usual budget applies again */
-    fun setMonthBudget(month: String, amount: Double) {
+    override fun setMonthBudget(month: String, amount: Double) {
         val v: Any = if (amount > 0) amount else FieldValue.delete()
         settingsDoc.set(mapOf("monthBudgets" to mapOf(month to v)), SetOptions.merge()).reportFailure("save settings")
     }
 
-    fun setPresets(list: List<Preset>) {
+    override fun setPresets(list: List<Preset>) {
         settingsDoc.set(mapOf("presets" to list.map { mapOf("n" to it.name, "a" to it.amount) }), SetOptions.merge()).reportFailure("save settings")
     }
 
-    fun setRecurring(list: List<Recurring>) {
-        settingsDoc.set(mapOf("recurring" to list.map { it.toMap() }), SetOptions.merge()).reportFailure("save settings")
+    override fun setRecurring(list: List<Recurring>) {
+        // kept in two lists so older versions of the app never see (and overcharge) bills that aren't monthly
+        val (monthly, other) = list.partition { it.every == Every.MONTH }
+        settingsDoc.set(mapOf("recurring" to monthly.map { it.toMap() }, "otherBills" to other.map { it.toMap() }), SetOptions.merge())
+            .reportFailure("save settings")
     }
 
     /** amount <= 0 removes the limit */
-    fun setLimit(category: String, amount: Double) {
+    override fun setLimit(category: String, amount: Double) {
         val v: Any = if (amount > 0) amount else FieldValue.delete()
         settingsDoc.set(mapOf("limits" to mapOf(category to v)), SetOptions.merge()).reportFailure("save settings")
     }
 
-    fun setCustomCategories(list: List<CustomCategory>) {
+    override fun setCustomCategories(list: List<CustomCategory>) {
         settingsDoc.set(mapOf("customCategories" to list.map { it.toMap() }), SetOptions.merge()).reportFailure("save settings")
     }
 
-    fun setPayMethods(list: List<PayMethod>) {
+    override fun setPayMethods(list: List<PayMethod>) {
         settingsDoc.set(mapOf("payMethods" to list.map { it.toMap() }), SetOptions.merge()).reportFailure("save settings")
     }
 
-    fun setDefaultPay(id: String) { settingsDoc.set(mapOf("defaultPay" to id), SetOptions.merge()).reportFailure("save settings") }
+    override fun setDefaultPay(id: String) { settingsDoc.set(mapOf("defaultPay" to id), SetOptions.merge()).reportFailure("save settings") }
 
-    fun setGoals(list: List<Goal>) {
+    override fun setGoals(list: List<Goal>) {
         settingsDoc.set(mapOf("goals" to list.map { it.toMap() }), SetOptions.merge()).reportFailure("save settings")
     }
 
-    fun learn(name: String, category: String) {
+    override fun learn(name: String, category: String) {
         settingsDoc.set(mapOf("learn" to mapOf(name to category)), SetOptions.merge()).reportFailure("save settings")
     }
 
-    fun forget(name: String) {
+    override fun forget(name: String) {
         settingsDoc.set(mapOf("learn" to mapOf(name to FieldValue.delete())), SetOptions.merge()).reportFailure("save settings")
     }
 

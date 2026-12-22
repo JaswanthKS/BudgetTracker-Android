@@ -72,6 +72,11 @@ object Weekly {
             .putString("recent", arr.toString()).putString("saved", today.toString()).apply()
     }
 
+    /** Removes the copy of recent entries kept for the summary. The on/off switch stays. */
+    fun forget(context: Context) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("recent").remove("saved").apply()
+    }
+
     internal fun check(context: Context) {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val today = LocalDate.now()

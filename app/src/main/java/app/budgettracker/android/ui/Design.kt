@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.budgettracker.android.BudgetViewModel
 import app.budgettracker.android.data.Categories
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.budgettracker.android.data.Expense
 import app.budgettracker.android.data.money
 
@@ -113,6 +114,8 @@ object Icons24 {
     const val PALETTE = "M12 21a9 9 0 1 1 9-9c0 2.5-2 3.6-3.6 3.6h-1.8a1.8 1.8 0 0 0-1.3 3A1.6 1.6 0 0 1 12 21z M7.5 11h.01 M12 7.5h.01 M16.5 11h.01"
     const val DOWNLOAD = "M12 4v11 M7.5 10.5L12 15l4.5-4.5 M5 20h14"
     const val HELP = "M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18z M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7 M12 17h.01"
+    const val MIC = "M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3z M5.5 11a6.5 6.5 0 0 0 13 0 M12 17.5V21"
+    const val REPEAT = "M17 3l3.5 3.5L17 10 M20.5 6.5H7a4 4 0 0 0-4 4v.5 M7 21l-3.5-3.5L7 14 M3.5 17.5H17a4 4 0 0 0 4-4V13"
     const val LOGOUT = "M9 20H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h4 M15.5 16.5L20 12l-4.5-4.5 M20 12H9"
 }
 
@@ -242,6 +245,10 @@ fun FilterDropdown(label: String, options: List<String>, selected: Int, onPick: 
     }
 }
 
+/** The extra bits at the end of an entry's detail line: "· #goa-trip · split". */
+fun extrasText(e: Expense): String =
+    (if (e.tags.isNotEmpty()) " · " + e.tags.joinToString(" ") { "#$it" } else "") + (if (e.split.isNotEmpty()) " · split" else "")
+
 /** One expense: category tile, name, a line of detail, and the amount. */
 @Composable
 fun ExpenseRow(e: Expense, meta: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
@@ -277,9 +284,26 @@ fun EditEntryHost(vm: BudgetViewModel, notify: Notify, editing: Expense?, onClos
     val e = editing ?: return
     // one per entry being edited; uploads that the entry doesn't keep are cleaned up when it closes
     val receipts = rememberReceiptEditor(vm, e.receipts, e.id)
+    val local by vm.local.collectAsStateWithLifecycle()
+    // the entry with any unsaved changes, once Split was tapped
+    var splitting by remember(e.id) { mutableStateOf<Expense?>(null) }
+    // the same changes, kept for the form in case the split is cancelled
+    var kept by remember(e.id) { mutableStateOf(e) }
+    val draft = splitting
+    if (draft != null) {
+        SplitDialog(draft, onDismiss = { splitting = null }) { parts ->
+            val made = vm.split(e, draft, parts)
+            notify("Split into ${made.size}") { vm.unsplit(made, e) }
+            onClose()
+        }
+        return
+    }
     EditExpenseDialog(
         expense = e,
-        receipts = receipts,
+        receipts = if (local) null else receipts,
+        recentTags = recentTags(vm),
+        onSplit = { kept = it; splitting = it },
+        start = kept,
         onAddPayMethod = vm::addPayMethod,
         onDismiss = onClose,
         onSave = { updated, catChanged ->

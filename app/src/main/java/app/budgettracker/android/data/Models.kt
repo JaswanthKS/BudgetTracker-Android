@@ -27,6 +27,10 @@ data class Expense(
     val receipts: List<Receipt> = emptyList(),
     /** how it was paid: the label of a [PayMethod]; empty when not set */
     val paidWith: String = "",
+    /** labels like "goa-trip" for adding up across categories (see [Tags]) */
+    val tags: List<String> = emptyList(),
+    /** the same short code on every part of one split purchase; empty when it wasn't split */
+    val split: String = "",
 ) {
     val month: String get() = date.take(7)
 
@@ -37,6 +41,8 @@ data class Expense(
         if (note.isNotBlank()) m["nt"] = note
         if (receipts.isNotEmpty()) m["rc"] = receipts.map { it.toMap() }
         if (paidWith.isNotBlank()) m["pw"] = paidWith
+        if (tags.isNotEmpty()) m["tg"] = tags
+        if (split.isNotEmpty()) m["sp"] = split
         return m
     }
 
@@ -66,6 +72,8 @@ data class Expense(
                     .mapNotNull { (it as? Map<*, *>)?.let(Receipt::fromMap) }
                     .distinctBy { it.id }.take(Receipt.MAX_PER_ENTRY),
                 paidWith = PaidWith.clean(m["pw"] as? String),
+                tags = Tags.cleanAll((m["tg"] as? List<*>).orEmpty().filterIsInstance<String>()),
+                split = (m["sp"] as? String)?.take(12).orEmpty(),
             )
         }
     }
@@ -148,6 +156,8 @@ data class Settings(
     val payMethods: List<PayMethod> = emptyList(),
     /** id of the payment method new spending starts with; empty for none */
     val defaultPay: String = "",
+    /** day the budget month starts on (1..28); 1 = calendar months */
+    val monthStart: Int = 1,
 ) {
     /** Label of the default payment method, or "" when there is none (or it's hidden). */
     val defaultPaidWith: String
@@ -157,7 +167,8 @@ data class Settings(
         "budget" to budget,
         "presets" to presets.map { mapOf("n" to it.name, "a" to it.amount) },
         "learn" to learn,
-        "recurring" to recurring.map { it.toMap() },
+        "recurring" to recurring.filter { it.every == Every.MONTH }.map { it.toMap() },
+        "otherBills" to recurring.filter { it.every != Every.MONTH }.map { it.toMap() },
         "limits" to limits,
         "goals" to goals.map { it.toMap() },
         "currency" to currency,
@@ -166,6 +177,7 @@ data class Settings(
         "monthBudgets" to monthBudgets,
         "payMethods" to payMethods.map { it.toMap() },
         "defaultPay" to defaultPay,
+        "monthStart" to monthStart,
     )
 
     companion object {
@@ -183,8 +195,9 @@ data class Settings(
                 val cat = (v as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
                 key to cat
             }?.toMap() ?: emptyMap()
-            val recurring = (m["recurring"] as? List<*>)?.mapNotNull { (it as? Map<*, *>)?.let(Recurring::fromMap) }
-                ?.distinctBy { it.id } ?: emptyList()
+            // bills that aren't monthly are stored apart: versions before 1.1.0 would charge them every month
+            val recurring = ((m["recurring"] as? List<*>).orEmpty() + (m["otherBills"] as? List<*>).orEmpty())
+                .mapNotNull { (it as? Map<*, *>)?.let(Recurring::fromMap) }.distinctBy { it.id }
             val limits = (m["limits"] as? Map<*, *>)?.mapNotNull { (k, v) ->
                 val cat = (k as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
                 val amt = (v as? Number)?.toDouble()?.takeIf { it > 0 && !it.isInfinite() } ?: return@mapNotNull null
@@ -205,7 +218,8 @@ data class Settings(
                 ?.distinctBy { it.id } ?: emptyList()
             return Settings(budget, presets, learn, recurring, limits, goals, currency, customCategories,
                 rollover = m["rollover"] == true, monthBudgets = monthBudgets,
-                payMethods = payMethods, defaultPay = (m["defaultPay"] as? String).orEmpty())
+                payMethods = payMethods, defaultPay = (m["defaultPay"] as? String).orEmpty(),
+                monthStart = (m["monthStart"] as? Number)?.toInt()?.takeIf { it in 1..MonthStart.MAX } ?: 1)
         }
     }
 }

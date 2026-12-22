@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.budgettracker.android.BudgetViewModel
 import app.budgettracker.android.data.Categories
+import app.budgettracker.android.data.MonthStart
 import app.budgettracker.android.data.PaidWith
 import app.budgettracker.android.data.Period
 import app.budgettracker.android.data.headlineFigures
@@ -43,6 +44,7 @@ import app.budgettracker.android.data.inRange
 import app.budgettracker.android.data.money
 import app.budgettracker.android.data.moneyShort
 import app.budgettracker.android.data.sumRange
+import app.budgettracker.android.data.tagTotals
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
@@ -73,14 +75,15 @@ private fun ChangePill(c: Pair<String, Boolean>?) {
 }
 
 @Composable
-fun InsightsScreen(vm: BudgetViewModel) {
+fun InsightsScreen(vm: BudgetViewModel, notify: Notify) {
     val allItems by vm.items.collectAsStateWithLifecycle()
     val today = rememberToday()
     var period by rememberSaveable { mutableStateOf(Period.MONTH) }
     var anchorStr by rememberSaveable { mutableStateOf(Period.MONTH.start(today).toString()) }
     var catIdx by rememberSaveable { mutableStateOf(0) }
     var cmpIdx by rememberSaveable { mutableStateOf(0) }
-    val anchor = LocalDate.parse(anchorStr)
+    // back to the start of its period, in case the month's first day was changed in Settings
+    val anchor = period.start(LocalDate.parse(anchorStr))
     val current = period.start(today)
     val categoryOptions = listOf("All categories") + Categories.names
     val cat = if (catIdx == 0) null else categoryOptions.getOrNull(catIdx)
@@ -90,7 +93,7 @@ fun InsightsScreen(vm: BudgetViewModel) {
     // ---------- chart buckets: end at the current period unless the selection is further back ----------
     val n = period.bars.toLong()
     val end = if (anchor < period.step(current, -(n - 1))) period.step(anchor, n / 2) else current
-    val bars = remember(items, period, end) {
+    val bars = remember(items, period, end, MonthStart.day) {
         (n - 1 downTo 0).map { i ->
             val a = period.step(end, -i)
             Bar(a, period.shortLabel(a), items.sumRange(a, period.step(a, 1)))
@@ -283,6 +286,13 @@ fun InsightsScreen(vm: BudgetViewModel) {
                     }
                 }
             }
+        }
+
+        // ---------- tags ----------
+        val tagSums = remember(allItems) { tagTotals(allItems) }
+        if (tagSums.isNotEmpty() && cat == null) {
+            Gap(12)
+            TagsCard(vm, notify, tagSums)
         }
 
         // room for the floating bar, so the last card never hides behind it

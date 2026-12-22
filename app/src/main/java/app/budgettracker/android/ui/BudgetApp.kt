@@ -98,13 +98,16 @@ fun BudgetApp(vm: BudgetViewModel = viewModel()) {
     val user by vm.user.collectAsStateWithLifecycle()
     val context = LocalContext.current
     remember { ProfilePrefs.load(context) }
-    if (user == null) SignInScreen() else MainScaffold(vm)
+    val local by vm.local.collectAsStateWithLifecycle()
+    if (user == null && !local) SignInScreen(onUseWithoutAccount = vm::startLocal) else MainScaffold(vm)
 }
 
 @Composable
 private fun MainScaffold(vm: BudgetViewModel) {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var showAdd by rememberSaveable { mutableStateOf(false) }
+    // the day to start the add sheet on, when it was opened from the calendar
+    var addDate by rememberSaveable { mutableStateOf<String?>(null) }
     // which Settings page to open when Settings is entered from Home ("main" = the usual list)
     var settingsStart by rememberSaveable { mutableStateOf("main") }
     val snackbar = remember { SnackbarHostState() }
@@ -152,9 +155,10 @@ private fun MainScaffold(vm: BudgetViewModel) {
                         Tab.HOME -> HomeScreen(
                             vm, notify, onSeeAll = { tab = Tab.ENTRIES }, onOpenProfile = { tab = Tab.SETTINGS },
                             onEditButtons = { settingsStart = "budget"; tab = Tab.SETTINGS },
+                            onOpenBills = { settingsStart = "bills"; tab = Tab.SETTINGS },
                         )
-                        Tab.ENTRIES -> EntriesScreen(vm, notify)
-                        Tab.INSIGHTS -> InsightsScreen(vm)
+                        Tab.ENTRIES -> EntriesScreen(vm, notify, onAddOn = { addDate = it.toString(); showAdd = true })
+                        Tab.INSIGHTS -> InsightsScreen(vm, notify)
                         Tab.SETTINGS -> SettingsScreen(vm, notify, startPage = settingsStart, onStartPageUsed = { settingsStart = "main" })
                     }
                 }
@@ -257,5 +261,5 @@ private fun MainScaffold(vm: BudgetViewModel) {
             }
         }
     }
-    if (showAdd) AddSheet(vm, notify) { showAdd = false }
+    if (showAdd) AddSheet(vm, notify, addDate) { showAdd = false; addDate = null }
 }
