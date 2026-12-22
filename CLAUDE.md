@@ -12,12 +12,15 @@ Budget Tracker: a native Android app (Kotlin, Compose, Material 3) for logging s
 ## Testing
 
 ```bash
+./gradlew testDebugUnitTest
 ./gradlew assembleDebug
 ./gradlew assembleReleaseTest   # the shrunk release build, signed with the debug key
 ```
 
-- There are no unit tests or CI yet, so a passing build proves little. For money, date or parsing logic, work through real examples and show the results.
-- Keep that logic in plain functions in `data/`, with `today` passed in as a parameter, so it can be tested.
+- GitHub Actions runs the tests and both builds on every push, with a placeholder Firebase file.
+- Put money, date and parsing logic in plain functions in `data/`, with `today` passed in as a parameter, and add a test.
+- `BackupTest` fails if a new `Settings` or `Expense` field isn't filled in there or is lost in a backup.
+- Cloud saving (`Repo`), sign-in and restoring in `BudgetViewModel` have no tests. Check those on a phone.
 - Check the shrunk build when you add a library, reflection or anything that reads class names.
 - A build needs `app/google-services.json`, which is git-ignored. If it is missing, use a placeholder and never commit it. Sign-in won't work with the placeholder.
 - Docs-only changes need no build.
