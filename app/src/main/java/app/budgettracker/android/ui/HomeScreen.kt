@@ -60,7 +60,10 @@ import app.budgettracker.android.BudgetViewModel
 import app.budgettracker.android.data.Expense
 import app.budgettracker.android.data.Figure
 import app.budgettracker.android.data.Goal
+import app.budgettracker.android.data.MonthStart
 import app.budgettracker.android.data.Period
+import app.budgettracker.android.data.budgetMonthOf
+import app.budgettracker.android.data.monthSpan
 import app.budgettracker.android.data.budgetStatus
 import app.budgettracker.android.data.carryIn
 import app.budgettracker.android.data.effectiveBudget
@@ -73,7 +76,6 @@ import app.budgettracker.android.data.moneyShort
 import app.budgettracker.android.data.sumRange
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.YearMonth
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -98,13 +100,14 @@ private fun deltaText(f: Figure): Pair<String, Boolean>? {
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
-fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpenProfile: () -> Unit = {}, onEditButtons: () -> Unit = {}) {
+fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpenProfile: () -> Unit = {}, onEditButtons: () -> Unit = {}, onOpenBills: () -> Unit = {}) {
     val items by vm.items.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val syncError by vm.syncError.collectAsStateWithLifecycle()
     val income by vm.income.collectAsStateWithLifecycle()
     val unaccounted by vm.unaccounted.collectAsStateWithLifecycle()
     val user by vm.user.collectAsStateWithLifecycle()
+    val local by vm.local.collectAsStateWithLifecycle()
     var showIncomeDialog by remember { mutableStateOf(false) }
     // remembered on this phone, so it stays as the person left it
     val unPrefs = LocalContext.current.applicationContext.getSharedPreferences("home", android.content.Context.MODE_PRIVATE)
@@ -118,11 +121,12 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
     var editing by remember { mutableStateOf<Expense?>(null) }
     val today = rememberToday()
     val tick = rememberTick()
-    val figs = remember(items, today) { headlineFigures(items, today) }
+    val figs = remember(items, today, MonthStart.day) { headlineFigures(items, today) }
     val month = figs[2]
-    val streak = remember(items, today) { noSpendStreak(items, today) }
+    val streak = remember(items, today, MonthStart.day) { noSpendStreak(items, today) }
     // this month's budget: the usual one (or one set just for this month) plus anything carried over
-    val thisMonth = YearMonth.from(today)
+    val span = monthSpan(today)
+    val thisMonth = budgetMonthOf(today)
     val budgetNow = remember(items, settings, today) { effectiveBudget(settings, items, thisMonth) }
     val carried = remember(items, settings, today) { if (budgetNow > 0) carryIn(settings, items, thisMonth) else 0.0 }
     val b = remember(items, budgetNow, settings.recurring, today) { budgetStatus(items, budgetNow, today, settings.recurring) }
@@ -144,13 +148,13 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
                 Avatar(user?.photoUrl?.toString(), name.firstOrNull() ?: user?.email?.firstOrNull() ?: '?', 40.dp)
             }
         }
-        syncError?.let { Text("Sync problem: $it", color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
+        syncError?.let { Text(if (local) it else "Sync problem: $it", color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
         Gap(16)
 
         // ---------- hero: this month (Material 3 Expressive: tonal card, wavy progress) ----------
         val hc = heroColors()
         HeroCard {
-            Text("Spent this month", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = hc.soft)
+            Text("Spent this month" + if (MonthStart.day > 1) " · ${Period.MONTH.longLabel(span.start)}" else "", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = hc.soft)
             Text(
                 moneyShort(month.value), fontSize = 46.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5).sp,
                 color = hc.content, style = Tnum, maxLines = 1,
@@ -288,7 +292,7 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
                         ExpenseRow(
                             e,
                             "${e.category} · ${dateChipLabel(LocalDate.parse(e.date), today)}" +
-                                (if (e.paidWith.isNotBlank()) " · ${e.paidWith}" else "") + (if (e.note.isNotBlank()) " · ${e.note}" else ""),
+                                (if (e.paidWith.isNotBlank()) " · ${e.paidWith}" else "") + extrasText(e) + (if (e.note.isNotBlank()) " · ${e.note}" else ""),
                         ) { editing = e }
                     }
                 }
@@ -297,13 +301,13 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
 
         // ---------- money in vs out this month ----------
         Gap(22)
-        val monthStart = today.withDayOfMonth(1)
-        val monthIncome = remember(income, today) { income.inRange(monthStart, today.plusDays(1)).sortedByDescending { it.date } }
+        val monthStart = span.start
+        val monthIncome = remember(income, today, monthStart) { income.inRange(monthStart, today.plusDays(1)).sortedByDescending { it.date } }
         val inTotal = monthIncome.sumOf { it.amount }
-        val outTotal = remember(items, today) { items.sumRange(monthStart, today.plusDays(1)) }
+        val outTotal = remember(items, today, monthStart) { items.sumRange(monthStart, today.plusDays(1)) }
         AppCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                BlockTitle(today.month.getDisplayName(TextStyle.FULL, Locale.US) + " money", Modifier.weight(1f))
+                BlockTitle(if (MonthStart.day > 1) "This month's money" else today.month.getDisplayName(TextStyle.FULL, Locale.US) + " money", Modifier.weight(1f))
                 TextButton(onClick = { showIncomeDialog = true }) { Text("+ Add income") }
             }
             if (inTotal <= 0) {
@@ -392,7 +396,7 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
         }
 
         // ---------- category limits ----------
-        val limits = remember(items, settings.limits, today) { limitStatuses(items, settings.limits, today) }
+        val limits = remember(items, settings.limits, today, MonthStart.day) { limitStatuses(items, settings.limits, today) }
         if (limits.isNotEmpty()) {
             Gap(12)
             AppCard {
@@ -438,19 +442,19 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
         }
 
         // ---------- last month recap (first week of the month) ----------
-        if (today.dayOfMonth <= 7) {
-            val ms = today.withDayOfMonth(1)
+        if (span.dayNumber <= 7) {
+            val ms = span.start
             val pms = ms.minusMonths(1)
-            val lastItems = remember(items, today) { items.inRange(pms, ms) }
+            val lastItems = remember(items, today, ms) { items.inRange(pms, ms) }
             if (lastItems.isNotEmpty()) {
                 val lastTotal = lastItems.sumOf { it.amount }
-                val before = remember(items, today) { items.sumRange(pms.minusMonths(1), pms) }
-                val top = remember(items, today) {
+                val before = remember(items, today, ms) { items.sumRange(pms.minusMonths(1), pms) }
+                val top = remember(items, today, ms) {
                     lastItems.groupBy { it.category }.mapValues { e -> e.value.sumOf { it.amount } }.maxByOrNull { it.value }
                 }
                 Gap(12)
                 AppCard {
-                    BlockTitle(pms.month.getDisplayName(TextStyle.FULL, Locale.US) + " recap")
+                    BlockTitle((if (MonthStart.day > 1) "Last month" else pms.month.getDisplayName(TextStyle.FULL, Locale.US)) + " recap")
                     Gap(6)
                     Text(money(lastTotal) + " spent", fontSize = 22.sp, fontWeight = FontWeight.Bold, style = Tnum)
                     if (before > 0.005) {
@@ -469,7 +473,10 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
         if (settings.recurring.isNotEmpty()) {
             Gap(12)
             AppCard {
-                BlockTitle("Upcoming bills")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BlockTitle("Upcoming bills", Modifier.weight(1f))
+                    TextButton(onClick = onOpenBills) { Text("Manage") }
+                }
                 val upcoming = remember(settings.recurring, today) { settings.recurring.map { it to it.nextDue() }.sortedBy { it.second } }
                 upcoming.forEach { (r, due) ->
                     val days = ChronoUnit.DAYS.between(today, due)
@@ -488,9 +495,11 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
                         Text(money(r.amount), style = Tnum)
                     }
                 }
-                val monthEnd = today.withDayOfMonth(today.lengthOfMonth())
-                val stillToCome = upcoming.filter { !it.second.isAfter(monthEnd) }.sumOf { it.first.amount }
+                val stillToCome = settings.recurring.sumOf { it.amount * it.dueThrough(span.end.minusDays(1)).size }
                 if (stillToCome > 0) Text("Still to come this month: ${money(stillToCome)}", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                val subs = settings.recurring.filter { it.subscription }
+                if (subs.isNotEmpty()) Text("Subscriptions: ${money(subs.sumOf { it.yearly })} a year", fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -579,17 +588,18 @@ fun HomeScreen(vm: BudgetViewModel, notify: Notify, onSeeAll: () -> Unit, onOpen
 
     if (showProfile) AlertDialog(
         onDismissRequest = { showProfile = false },
-        title = { Text(user?.displayName?.takeIf { it.isNotBlank() } ?: "Your account") },
+        title = { Text(if (local) name.ifBlank { "Your budget" } else user?.displayName?.takeIf { it.isNotBlank() } ?: "Your account") },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                 Avatar(user?.photoUrl?.toString(), name.firstOrNull() ?: user?.email?.firstOrNull() ?: '?', 72.dp)
                 Gap(12)
-                Text(user?.email.orEmpty(), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (local) "Kept on this phone only" else user?.email.orEmpty(), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = { TextButton(onClick = { showProfile = false; onOpenProfile() }) { Text("Settings") } },
         dismissButton = {
-            TextButton(onClick = { showProfile = false; (context as? Activity)?.let { a -> scope.launch { Auth.signOut(a) } } }) { Text("Sign out") }
+            if (local) TextButton(onClick = { showProfile = false }) { Text("Close") }
+            else TextButton(onClick = { showProfile = false; (context as? Activity)?.let { a -> scope.launch { Auth.signOut(a) } } }) { Text("Sign out") }
         },
     )
 

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,8 +38,11 @@ import app.budgettracker.android.BudgetViewModel
 import app.budgettracker.android.data.Categories
 import app.budgettracker.android.data.DAY_HEADER_FMT
 import app.budgettracker.android.data.Expense
+import app.budgettracker.android.data.MonthStart
 import app.budgettracker.android.data.PaidWith
+import app.budgettracker.android.data.Tags
 import app.budgettracker.android.data.money
+import app.budgettracker.android.data.monthStartOf
 import java.time.LocalDate
 
 private val PERIODS = listOf("This month", "Last month", "This year", "Last year", "All time")
@@ -50,7 +54,7 @@ private class Section(val key: String, val title: String, val total: Double, val
 @OptIn(ExperimentalMaterial3Api::class)
 /** Every entry, grouped by day. Search, pick a period or category, or sort by size. Tap one to edit. The Unaccounted chip switches to spending kept out of the budget. */
 @Composable
-fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
+fun EntriesScreen(vm: BudgetViewModel, notify: Notify, onAddOn: (LocalDate) -> Unit = {}) {
     val counted by vm.items.collectAsStateWithLifecycle()
     val unaccounted by vm.unaccounted.collectAsStateWithLifecycle()
     var showUn by rememberSaveable { mutableStateOf(false) }
@@ -60,6 +64,10 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
     var catIdx by rememberSaveable { mutableStateOf(0) }
     // the payment method to show: null = any, "" = entries with none set
     var payFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    // the tag to show; null = any
+    var tagFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var calendar by rememberSaveable { mutableStateOf(false) }
+    val settings by vm.settings.collectAsStateWithLifecycle()
     var sortIdx by rememberSaveable { mutableStateOf(0) }
     var editing by remember { mutableStateOf<Expense?>(null) }
     val today = rememberToday()
@@ -73,11 +81,12 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
     }
     val payOptions = listOf("Any payment") + payLabels + PaidWith.NOT_SET
     val payIdx = when (val f = payFilter) { null -> 0; "" -> payOptions.lastIndex; else -> payLabels.indexOf(f) + 1 }
+    val allTags = remember(items, tagFilter) { (Tags.recent(items) + listOfNotNull(tagFilter)).distinct() }
     val q = query.trim().lowercase()
-    val shown = remember(items, q, periodIdx, catIdx, payFilter, today, categoryOptions) {
+    val shown = remember(items, q, periodIdx, catIdx, payFilter, tagFilter, today, categoryOptions, MonthStart.day) {
         val (from, until) = when (periodIdx) {
-            0 -> today.withDayOfMonth(1) to today.plusDays(1)
-            1 -> today.withDayOfMonth(1).minusMonths(1) to today.withDayOfMonth(1)
+            0 -> monthStartOf(today) to today.plusDays(1)
+            1 -> monthStartOf(today).minusMonths(1) to monthStartOf(today)
             2 -> today.withDayOfYear(1) to today.plusDays(1)
             3 -> today.withDayOfYear(1).minusYears(1) to today.withDayOfYear(1)
             else -> LocalDate.of(2000, 1, 1) to LocalDate.of(2100, 1, 1)
@@ -86,7 +95,8 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
         val cat = if (catIdx == 0) null else categoryOptions.getOrNull(catIdx)
         items.filter {
             it.date >= a && it.date < z && (cat == null || it.category == cat) && (payFilter == null || it.paidWith == payFilter) &&
-                (q.isEmpty() || "${it.name} ${it.category} ${it.note} ${it.paidWith}".lowercase().contains(q))
+                (tagFilter == null || tagFilter in it.tags) &&
+                (q.isEmpty() || "${it.name} ${it.category} ${it.note} ${it.paidWith} ${it.tags.joinToString(" ") { t -> "#$t" }}".lowercase().contains(q))
         }
     }
     val total = remember(shown) { shown.sumOf { it.amount } }
@@ -103,10 +113,16 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        PageTitle("Entries", Modifier.padding(start = 24.dp, top = 20.dp))
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 20.dp, top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            PageTitle("Entries", Modifier.weight(1f))
+            ConnectedButtonGroup(listOf("List", "Calendar"), if (calendar) 1 else 0, { calendar = it == 1 }, Modifier.width(204.dp), height = 40.dp, fontSize = 13)
+        }
+        if (calendar) {
+            CalendarPane(counted, settings.recurring, today, onAddOn) { editing = it }
+        } else {
         OutlinedTextField(
             query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp),
-            placeholder = { Text("Search name, category, note or card") }, singleLine = true, shape = RoundedCornerShape(16.dp),
+            placeholder = { Text("Search name, category, note, card or #tag") }, singleLine = true, shape = RoundedCornerShape(16.dp),
             leadingIcon = { PathIcon(Icons24.SEARCH, MaterialTheme.colorScheme.onSurfaceVariant, 18.dp, 2f) },
         )
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -118,6 +134,10 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
                 { i -> payFilter = when (i) { 0 -> null; payOptions.lastIndex -> ""; else -> payOptions[i] } }, Modifier.weight(1.2f))
             FilterDropdown("Sort", SORTS, sortIdx, { sortIdx = it }, Modifier.weight(1f))
         }
+        if (allTags.isNotEmpty()) FilterDropdown(
+            "Tag", listOf("Any tag") + allTags.map { "#$it" }, tagFilter?.let { allTags.indexOf(it) + 1 } ?: 0,
+            { i -> tagFilter = if (i == 0) null else allTags[i - 1] }, Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 8.dp),
+        )
         ConnectedButtonGroup(
             listOf("Counted", "Unaccounted"), if (showUn) 1 else 0, { showUn = it == 1 },
             Modifier.padding(horizontal = 20.dp).padding(top = 10.dp), height = 42.dp, fontSize = 13,
@@ -131,7 +151,7 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
             if (items.isEmpty()) Icons24.PLUS else Icons24.SEARCH,
             if (items.isEmpty()) (if (showUn) "No unaccounted spending" else "No entries yet") else "Nothing matches",
             if (items.isEmpty()) (if (showUn) "Turn on Unaccounted when adding or editing an entry to keep it out of your budget." else "Tap + and type something like “coffee 4.50”.")
-            else "Try another period, category or payment method, or clear the search.",
+            else "Try another period, category, payment method or tag, or clear the search.",
         )
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
             sections.forEach { s ->
@@ -171,6 +191,7 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
                                 e,
                                 (if (sortIdx == 2) "${e.category} · ${LocalDate.parse(e.date).format(DAY_HEADER_FMT)}" else e.category) +
                                     (if (e.paidWith.isNotBlank()) " · ${e.paidWith}" else "") +
+                                    extrasText(e) +
                                     (if (e.owedBy.isNotBlank()) (if (e.settled) " · ${e.owedBy} paid back" else " · ${e.owedBy} owes you") else "") +
                                     (if (e.note.isNotBlank()) " · ${e.note}" else ""),
                             ) { editing = e }
@@ -179,6 +200,7 @@ fun EntriesScreen(vm: BudgetViewModel, notify: Notify) {
                 }
             }
             item { BottomSpace() }
+        }
         }
     }
 

@@ -21,7 +21,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -40,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -48,8 +50,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.budgettracker.android.BudgetViewModel
 import app.budgettracker.android.data.Expense
 import app.budgettracker.android.data.PaidWith
+import app.budgettracker.android.data.Tags
 import app.budgettracker.android.data.money
 import app.budgettracker.android.data.parseEntry
+import app.budgettracker.android.data.spokenToEntry
 import java.time.LocalDate
 
 /**
@@ -58,14 +62,14 @@ import java.time.LocalDate
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
+fun AddSheet(vm: BudgetViewModel, notify: Notify, startDate: String? = null, onDismiss: () -> Unit) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val today = rememberToday()
     val tick = rememberTick()
     var text by rememberSaveable { mutableStateOf("") }
     // null = "today" (follows the clock); only set when another day is picked
-    var pickedDate by rememberSaveable { mutableStateOf<String?>(null) }
+    var pickedDate by rememberSaveable { mutableStateOf(startDate?.takeIf { it != today.toString() }) }
     val date = pickedDate?.let { LocalDate.parse(it) } ?: today
     // spending kept out of the budget and every total; switches back off for each new entry
     var unaccounted by rememberSaveable { mutableStateOf(false) }
@@ -73,6 +77,15 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
     var owedBy by rememberSaveable { mutableStateOf("") }
     // an optional note for this entry, e.g. "airport ride"; searchable in Entries
     var note by rememberSaveable { mutableStateOf("") }
+    // labels like "goa-trip"; they go on every item typed above
+    var tagText by rememberSaveable { mutableStateOf("") }
+    val tags = Tags.fromText(tagText)
+    val local by vm.local.collectAsStateWithLifecycle()
+    // what the person said goes into the text box, to check before adding
+    val listen = rememberVoiceEntry(notify) { heard ->
+        val said = spokenToEntry(heard, PaidWith.all(settings.payMethods))
+        if (said.isNotBlank()) text = if (text.isBlank()) said else text.trimEnd(' ', ',') + ", " + said
+    }
     // how it was paid; null = not touched yet, so it follows the default method. "" = "Not set" was picked
     var pickedPay by rememberSaveable { mutableStateOf<String?>(null) }
     val paidWith = pickedPay ?: settings.defaultPaidWith
@@ -107,7 +120,7 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
             good.size < parsed.size -> notify("Some items need an amount", null)
             receiptProblem() != null -> notify(receiptProblem()!!, null)
             else -> {
-                val made = vm.add(parsed, date, unaccounted, owedBy, note, receipts.receipts, paidWith)
+                val made = vm.add(parsed, date, unaccounted, owedBy, note, receipts.receipts, paidWith, tags)
                 tick()
                 onDismiss()
                 notify(
@@ -129,13 +142,18 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
         Column(Modifier.padding(bottom = 12.dp).navigationBarsPadding().imePadding()) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             Text("Add spending", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp)
-            Text("Type one or more. They're sorted for you.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Type or say one or more. They're sorted for you.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Gap(14)
             val fieldFill = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
             androidx.compose.material3.TextField(
                 value = text, onValueChange = { text = it },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 placeholder = { Text("coffee 4.50, groceries 32") },
+                trailingIcon = {
+                    IconButton(onClick = listen, modifier = Modifier.semantics { contentDescription = "Say it" }) {
+                        PathIcon(Icons24.MIC, MaterialTheme.colorScheme.primary, 24.dp, 2f)
+                    }
+                },
                 singleLine = true,
                 shape = RoundedCornerShape(20.dp),
                 textStyle = androidx.compose.ui.text.TextStyle(fontSize = 18.sp),
@@ -171,7 +189,8 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
                                     vm.learn(p.name, c); notify("${p.name} is now always $c", null)
                                 }, MaterialTheme.colorScheme.primary, chip = true)
                                 // how it was paid and the day, when they were typed with the item
-                                val typed = listOfNotNull(p.paidWith.ifBlank { null }, p.date?.let { dateChipLabel(it, today) })
+                                val typed = listOfNotNull(p.paidWith.ifBlank { null }, p.date?.let { dateChipLabel(it, today) },
+                                    p.tags.joinToString(" ") { "#$it" }.ifBlank { null })
                                 if (typed.isNotEmpty()) Text(typed.joinToString(" · "), Modifier.padding(top = 4.dp), fontSize = 12.sp,
                                     maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -189,8 +208,12 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(16.dp),
                     label = { Text("Note (optional)") }, placeholder = { Text("e.g. airport ride") },
                 )
-                Gap(12)
-                ReceiptsField(receipts)
+                Gap(8)
+                TagsField(tagText, { tagText = it }, recentTags(vm))
+                if (!local) {
+                    Gap(12)
+                    ReceiptsField(receipts)
+                }
             }
 
             Gap(14)
@@ -254,7 +277,7 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, onDismiss: () -> Unit) {
                                 val wait = receiptProblem()
                                 if (wait != null) notify(wait, null)
                                 else {
-                                    val made = vm.addPreset(p, date, unaccounted, owedBy, note, receipts.receipts, paidWith)
+                                    val made = vm.addPreset(p, date, unaccounted, owedBy, note, receipts.receipts, paidWith, tags)
                                     tick()
                                     onDismiss()
                                     notify(

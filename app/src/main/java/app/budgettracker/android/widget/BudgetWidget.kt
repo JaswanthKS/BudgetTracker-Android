@@ -35,6 +35,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import app.budgettracker.android.MainActivity
 import app.budgettracker.android.data.Expense
+import app.budgettracker.android.data.LocalBudget
 import app.budgettracker.android.data.Repo
 import app.budgettracker.android.data.money
 import app.budgettracker.android.ui.Appearance
@@ -69,7 +70,7 @@ class BudgetWidget : GlanceAppWidget() {
             Text(money(s.todayTotal), style = TextStyle(color = White, fontSize = 24.sp, fontWeight = FontWeight.Bold))
             Spacer(GlanceModifier.height(8.dp))
             when {
-                !s.signedIn -> Text("Open Budget Tracker to sign in", style = TextStyle(color = Faded, fontSize = 13.sp))
+                !s.signedIn -> Text("Open Budget Tracker to get started", style = TextStyle(color = Faded, fontSize = 13.sp))
                 s.buttons.isEmpty() -> Text("Add one-tap buttons in the app's Settings", style = TextStyle(color = Faded, fontSize = 13.sp))
                 else -> s.buttons.take(4).chunked(2).forEach { row ->
                     Row(GlanceModifier.fillMaxWidth()) {
@@ -97,17 +98,18 @@ class BudgetWidget : GlanceAppWidget() {
     }
 }
 
-/** Runs when a widget button is tapped: saves the expense to the signed-in account. */
+/** Runs when a widget button is tapped: saves the expense to the signed-in account, or on this phone without one. */
 class AddFromWidget : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val name = parameters[KeyName] ?: return
         val amount = parameters[KeyAmount] ?: return
-        val uid = Firebase.auth.currentUser?.uid ?: return
+        val uid = Firebase.auth.currentUser?.uid
+        if (uid == null && !LocalBudget.isOn(context)) return
         val e = Expense(date = LocalDate.now().toString(), name = name, amount = amount,
             category = parameters[KeyCategory] ?: "Other", paidWith = WidgetStore.read(context).paidWith)
         WidgetStore.addToToday(context, amount)
         BudgetWidget().update(context, glanceId)
-        Repo(uid).addAndWait(listOf(e))
+        if (uid != null) Repo(uid).addAndWait(listOf(e)) else LocalBudget.leave(context, e)
     }
 }
 

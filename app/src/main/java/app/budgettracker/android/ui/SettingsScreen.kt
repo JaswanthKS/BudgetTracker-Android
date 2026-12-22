@@ -76,7 +76,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.budgettracker.android.BudgetViewModel
 import app.budgettracker.android.data.Categories
+import app.budgettracker.android.data.MonthStart
 import app.budgettracker.android.data.Period
+import app.budgettracker.android.data.budgetMonthOf
+import app.budgettracker.android.data.monthStartOf
 import app.budgettracker.android.BuildConfig
 import app.budgettracker.android.data.Preset
 import app.budgettracker.android.data.Rates
@@ -122,6 +125,7 @@ private class PresetRow(name: String, amount: String) {
 fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "main", onStartPageUsed: () -> Unit = {}) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val user by vm.user.collectAsStateWithLifecycle()
+    val local by vm.local.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -159,7 +163,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
         label = "settings page",
     ) { pg ->
     when (pg) {
-        "budget" -> SubPage("Budget, buttons and bills", { page = "main" }) {
+        "budget" -> SubPage("Budget and buttons", { page = "main" }) {
             AppCard {
         // ---------- budget ----------
         SectionTitle("Monthly budget")
@@ -184,11 +188,24 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
             androidx.compose.material3.Switch(checked = settings.rollover, onCheckedChange = { vm.setRollover(it) })
         }
         Gap(12)
-        val thisMonth = remember { java.time.YearMonth.now() }
-        var monthText by remember(settings.monthBudgets) {
+        Text("Month starts on", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Text("Choose your payday to budget from one pay to the next. Totals, limits and Insights follow it.", fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Gap(6)
+        DropdownField(
+            if (settings.monthStart == 1) "The 1st (calendar month)" else "The ${ordinal(settings.monthStart)}",
+            (1..MonthStart.MAX).map { if (it == 1) "The 1st (calendar month)" else "The ${ordinal(it)}" },
+            { i ->
+                vm.setMonthStart(i + 1)
+                notify("This month is now ${Period.MONTH.longLabel(monthStartOf(LocalDate.now()))}", null)
+            },
+        )
+        Gap(12)
+        val thisMonth = budgetMonthOf(LocalDate.now(), settings.monthStart)
+        var monthText by remember(settings.monthBudgets, thisMonth) {
             mutableStateOf(settings.monthBudgets[thisMonth.toString()]?.let { "%.0f".format(it) } ?: "")
         }
-        Text("Just for ${Period.MONTH.longLabel(thisMonth.atDay(1))}", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Text("Just for ${Period.MONTH.longLabel(thisMonth.atDay(settings.monthStart))}", fontSize = 15.sp, fontWeight = FontWeight.Medium)
         Text("A different budget for this month only, such as a trip month. Leave it empty to use your usual budget.", fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Gap(6)
@@ -341,53 +358,8 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
 
             }
             Gap(12)
-            AppCard {
-        // ---------- recurring bills ----------
-        SectionTitle("Recurring bills")
-        Text("Added automatically every month on their day. Removing a bill stops future charges; past ones stay.",
-            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Gap(8)
-        settings.recurring.forEach { r ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(r.name)
-                    Text("${money(r.amount)} on ${r.dayLabel()} · next ${Period.DAY.longLabel(r.nextDue())}",
-                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                TextButton(onClick = { vm.removeRecurring(r.id); notify("${r.name} removed", null) }) { Text("Remove") }
-            }
         }
-        var billName by remember { mutableStateOf("") }
-        var billAmount by remember { mutableStateOf("") }
-        var billDay by remember { mutableStateOf(1) }
-        OutlinedTextField(
-            billName, { billName = it }, Modifier.fillMaxWidth().padding(top = 4.dp), singleLine = true,
-            label = { Text("Bill name") }, placeholder = { Text("e.g. Rent") },
-        )
-        Gap(8)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                billAmount, { billAmount = it }, Modifier.weight(1f), singleLine = true, label = { Text("Amount") },
-                prefix = { Text(CurrencyPref.current.symbol) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            )
-            DropdownField("On the ${ordinal(billDay)}", (1..31).map { "The ${ordinal(it)}" }, { billDay = it + 1 }, Modifier.weight(1f))
-        }
-        Text("Charged every month on that day. In shorter months it uses the last day.",
-            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp, bottom = 8.dp))
-        val billAmt = billAmount.toDoubleOrNull()
-        Button(
-            onClick = {
-                val name = billName.trim()
-                val charged = vm.addRecurring(name, round2(billAmt ?: 0.0), billDay)
-                notify(if (charged) "$name added and charged for this month" else "$name added", null)
-                billName = ""; billAmount = ""; billDay = 1
-            },
-            enabled = billName.isNotBlank() && billAmt != null && billAmt > 0,
-        ) { Text("Add bill") }
-
-            }
-            Gap(12)
-        }
+        "bills" -> SubPage("Bills and subscriptions", { page = "main" }) { BillsPage(vm, notify) }
         "converter" -> SubPage("Currency converter", { page = "main" }) {
             AppCard {
                 // start from the currency the person uses, converting into rupees (or dollars, for someone already in rupees)
@@ -636,7 +608,8 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
             AppCard {
         // ---------- data ----------
         SectionTitle("Your data")
-        Text("Saved to your account and synced to every phone you sign in on. Works offline too. A backup file is extra insurance.",
+        Text(if (local) "Kept on this phone only. Download a backup now and then, or sign in to have it saved for you."
+            else "Saved to your account and synced to every phone you sign in on. Works offline too. A backup file is extra insurance.",
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Gap(8)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -649,6 +622,14 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
 
             }
             Gap(12)
+            AppCard {
+                SectionTitle("Moving from another app?")
+                Text("Export a CSV file from your old budget app, bank or spreadsheet, then open it here. You can check everything before it's added, and rows you already have are skipped.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Gap(8)
+                CsvImportButton(vm, notify)
+            }
+            Gap(12)
         }
         "help" -> SubPage("Help and feedback", { page = "main" }) {
             AppCard {
@@ -658,8 +639,9 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
         Gap(8)
         var showFeedback by remember { mutableStateOf(false) }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { showFeedback = true }) { Text("Send feedback") }
-            TextButton(onClick = { sendFeedback(context) }) { Text("Email instead") }
+            // the in-app form needs an account to send from
+            if (!local) OutlinedButton(onClick = { showFeedback = true }) { Text("Send feedback") }
+            TextButton(onClick = { sendFeedback(context) }) { Text(if (local) "Email the developer" else "Email instead") }
         }
         if (showFeedback) FeedbackDialog(
             email = user?.email,
@@ -707,7 +689,8 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
                 }
             }
             Gap(12)
-            AppCard {
+            if (local) LocalAccountCard(vm)
+            else AppCard {
         SectionTitle("Account")
         Text(user?.email ?: "", fontSize = 14.sp)
         Gap(8)
@@ -749,7 +732,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
                     Avatar(user?.photoUrl?.toString(), shown.firstOrNull() ?: user?.email?.firstOrNull() ?: '?', 52.dp)
                     Column(Modifier.weight(1f)) {
                         Text(shown.ifBlank { "Your profile" }, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = hc.content)
-                        Text(user?.email ?: "Signed in with Google", fontSize = 13.sp, color = hc.soft, maxLines = 1)
+                        Text(if (local) "On this phone only. Tap to sign in" else user?.email ?: "Signed in with Google", fontSize = 13.sp, color = hc.soft, maxLines = 1)
                     }
                     PathIcon(Icons24.CHEVRON, hc.content, 18.dp, 2.2f)
                 }
@@ -866,18 +849,19 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
             Gap(12)
             // ----- pages -----
             val rows = listOf(
-                Triple("Budget, buttons and bills", if (settings.budget > 0) "${money(settings.budget)} / month" else "Not set", "budget"),
+                Triple("Budget and buttons", if (settings.budget > 0) "${money(settings.budget)} / month" else "Not set", "budget"),
+                Triple("Bills and subscriptions", if (settings.recurring.isEmpty()) "None yet" else "${settings.recurring.size}", "bills"),
                 Triple("Categories", if (settings.customCategories.isEmpty() && settings.learn.isEmpty()) "Add your own" else "${settings.customCategories.size} yours", "categories"),
                 Triple("Payment methods", settings.defaultPaidWith.ifBlank { null }?.let { "Default: $it" } ?: "Cards, cash and more", "payments"),
                 Triple("Currency and region", CurrencyPref.current.code, "currency"),
                 Triple("Currency converter", "Daily rates", "converter"),
                 Triple("Appearance", Appearance.sky?.label ?: if (Appearance.dynamic) "Wallpaper colors" else Appearance.mode.label, "appearance"),
-                Triple("Data and backup", "Export, restore", "data"),
+                Triple("Data and backup", "Export, import", "data"),
                 Triple("Help and feedback", "v${BuildConfig.VERSION_NAME}", "help"),
             )
             SettingsHeader("Manage")
             val pageIcons = mapOf(
-                "budget" to Icons24.WALLET, "categories" to Icons24.TAG, "payments" to Icons24.CARD, "currency" to Icons24.GLOBE, "converter" to Icons24.SWAP,
+                "budget" to Icons24.WALLET, "bills" to Icons24.REPEAT, "categories" to Icons24.TAG, "payments" to Icons24.CARD, "currency" to Icons24.GLOBE, "converter" to Icons24.SWAP,
                 "appearance" to Icons24.PALETTE, "data" to Icons24.DOWNLOAD, "help" to Icons24.HELP,
             )
             Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
@@ -896,7 +880,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
                 }
             }
             Gap(12)
-            Row(
+            if (!local) Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(cardColor())
                     .clickable { scope.launch { Auth.signOut(activity) } }.padding(horizontal = 14.dp).height(64.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -908,6 +892,46 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
         }
     }
     }
+}
+
+/** Profile, when the app is used without an account: sign in and keep everything, or delete it. */
+@Composable
+private fun LocalAccountCard(vm: BudgetViewModel) {
+    val activity = LocalContext.current as Activity
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    AppCard {
+        SectionTitle("No account")
+        Text("Your budget is kept on this phone only. If the phone is lost or the app is removed, it's gone unless you have a backup.",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Gap(6)
+        Text("Sign in with Google to save it to your account, use it on other phones and attach receipts. Everything you've added comes along.",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        error?.let { Text(it, Modifier.padding(top = 8.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.error) }
+        Gap(8)
+        Button(enabled = !busy, onClick = {
+            busy = true; error = null
+            scope.launch {
+                Auth.signIn(activity).onFailure {
+                    if (Auth.cancelled(it)) return@onFailure
+                    app.budgettracker.android.data.Report.problem("sign in", it)
+                    val (msg, code) = Auth.describeFailure(it)
+                    error = "$msg (code: $code)"
+                }
+                busy = false
+            }
+        }) { Text(if (busy) "Signing in…" else "Sign in with Google") }
+        TextButton(onClick = { confirmDelete = true }) { Text("Delete everything on this phone", color = MaterialTheme.colorScheme.error) }
+    }
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("Delete everything?") },
+        text = { Text("This permanently deletes all your entries, budget, bills and settings kept in the app on this phone. There is no other copy unless you downloaded a backup.") },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.deleteLocal() }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+    )
 }
 
 /**

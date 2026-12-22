@@ -26,7 +26,19 @@ import app.budgettracker.android.data.Receipt
 import app.budgettracker.android.data.Receipts
 import app.budgettracker.android.data.Report
 import app.budgettracker.android.data.Recurring
+import app.budgettracker.android.data.CATEGORY_COLORS
+import app.budgettracker.android.data.Every
+import app.budgettracker.android.data.LocalBudget
+import app.budgettracker.android.data.LocalStore
+import app.budgettracker.android.data.MonthStart
+import app.budgettracker.android.data.SplitPart
+import app.budgettracker.android.data.Store
+import app.budgettracker.android.data.Tags
 import app.budgettracker.android.data.dueCharges
+import app.budgettracker.android.data.entriesToCsv
+import app.budgettracker.android.data.inRange
+import app.budgettracker.android.data.monthStartOf
+import app.budgettracker.android.data.splitExpense
 import app.budgettracker.android.data.money
 import app.budgettracker.android.data.Repo
 import app.budgettracker.android.data.Settings
@@ -38,6 +50,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import androidx.glance.appwidget.updateAll
 import app.budgettracker.android.widget.BudgetWidget
@@ -46,12 +64,15 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
-import java.util.Locale
 
 class BudgetViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _user = MutableStateFlow<FirebaseUser?>(Firebase.auth.currentUser)
     val user: StateFlow<FirebaseUser?> = _user.asStateFlow()
+
+    /** True while the app is used without an account, with everything kept on this phone (see [LocalBudget]). */
+    private val _local = MutableStateFlow(Firebase.auth.currentUser == null && LocalBudget.isOn(app))
+    val local: StateFlow<Boolean> = _local.asStateFlow()
 
     private val _items = MutableStateFlow<List<Expense>>(emptyList())
     val items: StateFlow<List<Expense>> = _items.asStateFlow()
@@ -76,20 +97,40 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     private val _syncError = MutableStateFlow<String?>(null)
     val syncError: StateFlow<String?> = _syncError.asStateFlow()
 
-    private var repo: Repo? = null
+    /** where changes are saved: the account, or this phone; null while on the sign-in screen */
+    private var repo: Store? = null
+    /** whose data is showing: an account's uid, [LOCAL], or null */
     private var uid: String? = null
+    private var localInbox: Job? = null
+    private val localSaves = Channel<Unit>(Channel.CONFLATED)
     private val listeners = mutableListOf<ListenerRegistration>()
 
     private val authListener = FirebaseAuth.AuthStateListener { a -> attach(a.currentUser) }
 
     init {
         Firebase.auth.addAuthStateListener(authListener) // also fires right away with the current user
+        // without an account: write the file after each change, one save at a time
+        viewModelScope.launch {
+            for (ask in localSaves) {
+                if (uid != LOCAL || !_loaded.value) continue
+                val text = exportBackup()
+                try {
+                    withContext(Dispatchers.IO) { LocalBudget.write(getApplication<Application>(), text) }
+                    _syncError.value = null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Report.problem("save on phone", e)
+                    _syncError.value = "Couldn't save on this phone. Is its storage full?"
+                }
+            }
+        }
         // keep the home-screen widget in step with today's total and the one-tap buttons
         viewModelScope.launch {
-            combine(_user, _items, _settings, _loaded) { u, items, s, loaded -> Triple(u != null && loaded, items, s) }
+            combine(_items, _settings, _loaded) { items, s, loaded -> Triple(loaded, items, s) }
                 .collectLatest { (ready, items, s) ->
-                    if (!ready && _user.value != null) return@collectLatest // still loading: keep the last widget data
                     delay(300)
+                    if (!ready && uid != null) return@collectLatest // still loading: keep the last widget data
                     val today = LocalDate.now().toString()
                     WidgetStore.save(
                         getApplication<Application>(), ready,
@@ -108,36 +149,119 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun attach(u: FirebaseUser?) {
         _user.value = u
-        if (u?.uid == uid) return
+        val app = getApplication<Application>()
+        val owner = u?.uid ?: if (LocalBudget.isOn(app)) LOCAL else null
+        _local.value = owner == LOCAL
+        if (owner == uid) return
+        // signing in from local mode: make sure the last change is in the file before it is merged
+        if (uid == LOCAL && _loaded.value) runCatching { LocalBudget.write(app, exportBackup()) }.onFailure { Report.problem("save on phone", it) }
+        localInbox?.cancel()
         listeners.forEach { it.remove() }
         listeners.clear()
-        _items.value = emptyList(); _income.value = emptyList(); _unaccounted.value = emptyList(); _settings.value = Settings(); Categories.replaceCustom(emptyList()); PaidWith.replace(emptyList()); _syncError.value = null
+        _items.value = emptyList(); _income.value = emptyList(); _unaccounted.value = emptyList(); _settings.value = Settings(); Categories.replaceCustom(emptyList()); PaidWith.replace(emptyList()); MonthStart.set(1); _syncError.value = null
         itemsIn = false; settingsIn = false; markLoaded()
-        uid = u?.uid
+        uid = owner
+        if (owner == LOCAL) { openLocal(app); return }
         if (u == null) { repo = null; return }
         val r = Repo(u.uid)
         repo = r
         listeners += r.listenItems(
             onChange = { all ->
-                _items.value = all.filterNot { it.income || it.unaccounted }
-                _income.value = all.filter { it.income }
-                _unaccounted.value = all.filter { it.unaccounted }
+                showItems(all)
                 _syncError.value = null; itemsIn = true; markLoaded()
             },
             onError = { Report.problem("sync entries", it); _syncError.value = it.message; itemsIn = true; markLoaded() },
         )
         listeners += r.listenSettings(
-            onChange = {
-                _settings.value = it; settingsIn = true; markLoaded()
-                if (it.currency.isNotEmpty()) CurrencyPref.set(it.currency)
-                Categories.replaceCustom(it.customCategories)
-                PaidWith.replace(it.payMethods)
-            },
+            onChange = { showSettings(it); settingsIn = true; markLoaded() },
             onError = { Report.problem("sync settings", it); settingsIn = true; markLoaded() },
         )
+        if (LocalBudget.isOn(app)) mergeLocalInto(r)
+    }
+
+    private fun showItems(all: List<Expense>) {
+        _items.value = all.filterNot { it.income || it.unaccounted }
+        _income.value = all.filter { it.income }
+        _unaccounted.value = all.filter { it.unaccounted }
+    }
+
+    private fun showSettings(s: Settings) {
+        MonthStart.set(s.monthStart)
+        Categories.replaceCustom(s.customCategories)
+        PaidWith.replace(s.payMethods)
+        if (s.currency.isNotEmpty()) CurrencyPref.set(s.currency)
+        _settings.value = s
+    }
+
+    // ---------- without an account ----------
+
+    /** "Use without an account" on the first screen. */
+    fun startLocal() {
+        LocalBudget.turnOn(getApplication<Application>())
+        attach(Firebase.auth.currentUser)
+    }
+
+    /** Deletes everything kept on this phone and goes back to the first screen. */
+    fun deleteLocal() {
+        LocalBudget.clear(getApplication<Application>(), everything = true)
+        attach(Firebase.auth.currentUser)
+    }
+
+    private fun openLocal(app: Application) {
+        val read = runCatching { LocalBudget.read(app) }
+        val data = read.getOrNull()?.let(::decodeBackup)
+        if (read.isFailure || (read.getOrNull() != null && data == null)) {
+            // never write over a file that couldn't be read: put it aside and start fresh
+            read.exceptionOrNull()?.let { Report.problem("open on phone", it) }
+            LocalBudget.setAside(app)
+            _syncError.value = "Your saved budget couldn't be opened, so this is a fresh start. The old file was kept."
+        }
+        showItems(data?.items.orEmpty())
+        showSettings(data?.settings ?: Settings())
+        repo = LocalStore { localSaves.trySend(Unit) }
+        itemsIn = true; settingsIn = true; markLoaded()
+        // things added with the home-screen widget, now and while the app is open
+        localInbox = viewModelScope.launch {
+            LocalBudget.arrivals.collect {
+                val new = LocalBudget.inbox(app)
+                if (new.isEmpty()) return@collect
+                restore(new)
+                val saved = runCatching { LocalBudget.write(app, exportBackup()) }
+                if (saved.isSuccess) LocalBudget.taken(app, new)
+            }
+        }
+    }
+
+    /**
+     * After signing in from local mode: adds what was on this phone to the account, then removes the phone's copy.
+     * It first asks the server what the account already has, so an older budget there is never overwritten, and
+     * keeps trying if there is no connection. Entries keep their ids, so doing it twice adds nothing twice.
+     */
+    private fun mergeLocalInto(r: Repo) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            while (repo === r) {
+                try {
+                    val theirs = r.settingsFromServer()
+                    _loaded.first { it }
+                    if (repo !== r) return@launch
+                    showSettings(theirs)
+                    val text = LocalBudget.read(app)
+                    if (text != null && importBackup(text) < 0) { LocalBudget.setAside(app); Report.problem("merge", IllegalStateException("unreadable")) }
+                    restore(LocalBudget.inbox(app))
+                    LocalBudget.clear(app)
+                    return@launch
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    delay(30_000)
+                }
+            }
+        }
     }
 
     override fun onCleared() {
+        if (uid == LOCAL && _loaded.value) runCatching { LocalBudget.write(getApplication<Application>(), exportBackup()) }
         Firebase.auth.removeAuthStateListener(authListener)
         listeners.forEach { it.remove() }
     }
@@ -173,12 +297,13 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun add(
         parsed: List<Parsed>, date: LocalDate, unaccounted: Boolean = false, owedBy: String = "", note: String = "",
-        receipts: List<Receipt> = emptyList(), paidWith: String = "",
+        receipts: List<Receipt> = emptyList(), paidWith: String = "", tags: List<String> = emptyList(),
     ): List<Expense> {
         val made = parsed.filter { it.ok }.map {
             Expense(date = (it.date ?: date).toString(), name = it.name, amount = it.amount, category = it.category,
                 unaccounted = unaccounted, owedBy = if (unaccounted) owedBy.trim().take(30) else "", note = note.trim().take(100),
-                receipts = receipts, paidWith = PaidWith.clean(it.paidWith.ifBlank { paidWith }))
+                receipts = receipts, paidWith = PaidWith.clean(it.paidWith.ifBlank { paidWith }),
+                tags = Tags.cleanAll(it.tags + tags))
         }
         if (made.isNotEmpty()) { put(made); repo?.add(made) }
         return made
@@ -186,11 +311,11 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addPreset(
         p: Preset, date: LocalDate, unaccounted: Boolean = false, owedBy: String = "", note: String = "",
-        receipts: List<Receipt> = emptyList(), paidWith: String = "",
+        receipts: List<Receipt> = emptyList(), paidWith: String = "", tags: List<String> = emptyList(),
     ): List<Expense> {
         val e = Expense(date = date.toString(), name = p.name, amount = p.amount, category = categoryFor(p.name),
             unaccounted = unaccounted, owedBy = if (unaccounted) owedBy.trim().take(30) else "", note = note.trim().take(100),
-            receipts = receipts, paidWith = PaidWith.clean(paidWith))
+            receipts = receipts, paidWith = PaidWith.clean(paidWith), tags = Tags.cleanAll(tags))
         put(listOf(e))
         repo?.add(listOf(e))
         return listOf(e)
@@ -205,22 +330,57 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         return new
     }
 
-    /** Puts new spending in the right list: counted spending, or unaccounted spending. */
+    /** Puts new entries in the right list: income, counted spending, or unaccounted spending. */
     private fun put(list: List<Expense>) {
-        _items.value = _items.value + list.filterNot { it.unaccounted }
+        _items.value = _items.value + list.filterNot { it.unaccounted || it.income }
+        _income.value = _income.value + list.filter { it.income }
         _unaccounted.value = _unaccounted.value + list.filter { it.unaccounted }
     }
 
-    fun remove(list: List<Expense>) {
+    private fun take(list: List<Expense>) {
         val ids = list.map { it.id }.toSet()
         _items.value = _items.value.filterNot { it.id in ids }
+        _income.value = _income.value.filterNot { it.id in ids }
         _unaccounted.value = _unaccounted.value.filterNot { it.id in ids }
+    }
+
+    /** Splits [old] into several entries that add up to the same amount. [edited] is [old] with any changes made in the form. */
+    fun split(old: Expense, edited: Expense, parts: List<SplitPart>): List<Expense> {
+        val made = splitExpense(edited, parts)
+        take(listOf(old)); put(made)
+        repo?.swap(listOf(old), made)
+        cleanupReceipts(old.receipts.filter { r -> edited.receipts.none { it.id == r.id } })
+        return made
+    }
+
+    /** Undo for [split]: the parts go, the original comes back. */
+    fun unsplit(parts: List<Expense>, original: Expense) {
+        take(parts); put(listOf(original))
+        repo?.swap(parts, listOf(original))
+    }
+
+    /** Renames a tag on every entry; an empty [to] just takes it off. Returns how many entries changed. */
+    fun renameTag(from: String, to: String): Int {
+        val new = Tags.clean(to)
+        val pairs = (_items.value + _unaccounted.value + _income.value).filter { from in it.tags }
+            .map { e -> e to e.copy(tags = Tags.cleanAll(e.tags.map { if (it == from) new else it })) }.filter { it.first != it.second }
+        if (pairs.isEmpty()) return 0
+        val byId = pairs.associate { it.first.id to it.second }
+        _items.value = _items.value.map { byId[it.id] ?: it }
+        _unaccounted.value = _unaccounted.value.map { byId[it.id] ?: it }
+        _income.value = _income.value.map { byId[it.id] ?: it }
+        repo?.replace(pairs)
+        return pairs.size
+    }
+
+    fun remove(list: List<Expense>) {
+        take(list)
         repo?.remove(list)
         cleanupReceipts(list.flatMap { it.receipts })
     }
 
     fun restore(list: List<Expense>) {
-        val have = (_items.value + _unaccounted.value).map { it.id }.toSet()
+        val have = (_items.value + _unaccounted.value + _income.value).map { it.id }.toSet()
         val back = list.filterNot { it.id in have }
         if (back.isEmpty()) return
         put(back)
@@ -297,6 +457,13 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     fun setRollover(on: Boolean) {
         _settings.value = _settings.value.copy(rollover = on)
         repo?.setRollover(on)
+    }
+
+    /** Which day the budget month starts on, e.g. payday. */
+    fun setMonthStart(day: Int) {
+        MonthStart.set(day)
+        _settings.value = _settings.value.copy(monthStart = MonthStart.day)
+        repo?.setMonthStart(MonthStart.day)
     }
 
     /** A budget for just this month; amount <= 0 goes back to the usual budget. */
@@ -455,12 +622,13 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun limitWarning(added: List<Expense>, today: LocalDate = LocalDate.now()): String? {
         val limits = _settings.value.limits
-        val month = today.toString().take(7)
-        val now = added.filter { it.date.startsWith(month) }
+        val from = monthStartOf(today)
+        val until = from.plusMonths(1)
+        val now = added.inRange(from, until)
         if (limits.isEmpty() || now.isEmpty()) return null
         val warnings = now.map { it.category }.distinct().mapNotNull { cat ->
             val lim = limits[cat] ?: return@mapNotNull null
-            val after = _items.value.filter { it.category == cat && it.date.startsWith(month) }.sumOf { it.amount }
+            val after = _items.value.inRange(from, until).filter { it.category == cat }.sumOf { it.amount }
             val before = after - now.filter { it.category == cat }.sumOf { it.amount }
             when {
                 after > lim && before <= lim -> "$cat is over its limit: ${money(after)} of ${money(lim)}"
@@ -483,8 +651,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         val have = _items.value.map { it.id }.toMutableSet()
         var changed = false
         val updated = s.recurring.map { r ->
-            val (charges, last) = dueCharges(r, today, s.learn)
-            if (last == r.lastAdded) return@map r
+            val (charges, next) = dueCharges(r, today, s.learn)
+            if (charges.isEmpty()) return@map r
             changed = true
             val fresh = charges.filterNot { it.id in have }
             if (fresh.isNotEmpty()) {
@@ -492,25 +660,27 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
                 _items.value = _items.value + fresh
                 repo?.add(fresh)
             }
-            r.copy(lastAdded = last)
+            next
         }
         if (changed) setRecurring(updated)
     }
 
-    /** Returns true if this month's charge was added right away (its day has already come). */
-    fun addRecurring(name: String, amount: Double, day: Int): Boolean {
-        val r = Recurring(
-            id = UUID.randomUUID().toString().take(8),
-            name = name.trim(),
-            amount = amount,
-            day = day.coerceIn(1, 31),
-            lastAdded = YearMonth.now().minusMonths(1).toString(),
-        )
-        setRecurring(_settings.value.recurring + r)
+    /**
+     * Adds a bill, or saves changes to [old]. [next] is its next charge; if that day has already come the charge
+     * is added right away. Charges already in your entries stay as they are. Returns how many charges were added.
+     */
+    fun saveBill(old: Recurring?, name: String, amount: Double, every: Every, next: LocalDate, subscription: Boolean): Int {
+        val r = if (old != null && old.every == every && old.nextDue() == next)
+            old.copy(name = name.trim().take(40), amount = amount, subscription = subscription)
+        else Recurring.create(old?.id ?: UUID.randomUUID().toString().take(8), name.trim().take(40), amount, every, next, subscription)
+        val list = _settings.value.recurring
+        setRecurring(if (old == null) list + r else list.map { if (it.id == old.id) r else it })
         val before = _items.value.size
         applyRecurring()
-        return _items.value.size > before
+        return _items.value.size - before
     }
+
+    fun restoreBill(r: Recurring) { if (_settings.value.recurring.none { it.id == r.id }) setRecurring(_settings.value.recurring + r) }
 
     /** Stops future charges. Charges already added stay in your entries. */
     fun removeRecurring(id: String) = setRecurring(_settings.value.recurring.filterNot { it.id == id })
@@ -527,19 +697,10 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- export / backup ----------
 
-    fun exportCsv(): String = buildString {
-        appendLine("date,item,category,amount,unaccounted,owed_by,paid_back,note,paid_with")
-        (_items.value + _income.value + _unaccounted.value).sortedBy { it.date }.forEach {
-            val cat = if (it.income) "Income" else it.category
-            val flag = if (it.unaccounted) "yes" else ""
-            val owed = "\"${it.owedBy.replace("\"", "\"\"")}\""
-            val paid = if (it.owedBy.isNotBlank() && it.settled) "yes" else ""
-            appendLine("${it.date},\"${it.name.replace("\"", "\"\"")}\",$cat,${String.format(Locale.US, "%.2f", it.amount)},$flag,$owed,$paid,\"${it.note.replace("\"", "\"\"")}\",\"${it.paidWith.replace("\"", "\"\"")}\"")
-        }
-    }
+    fun exportCsv(): String = entriesToCsv(allEntries())
 
     /** Same format as the browser tracker's backup, so files move between the two. */
-    fun exportBackup(): String = encodeBackup(BudgetData(_items.value + _income.value + _unaccounted.value, _settings.value))
+    fun exportBackup(): String = encodeBackup(BudgetData(allEntries(), _settings.value))
 
     /** Merges a backup in; entries already here are skipped. Returns entries added, or -1 if the file isn't a backup. */
     fun importBackup(text: String): Int {
@@ -558,6 +719,7 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
             // your own categories first, so limits and entries that use them find them
             s.customCategories.forEach { addCustomCategory(it.name, it.color) }
             s.payMethods.filterNot { it.builtIn }.forEach { m -> if (cur.payMethods.none { it.id == m.id }) addPayMethod(m) }
+            if (cur.monthStart == 1 && s.monthStart != 1) setMonthStart(s.monthStart)
             if (cur.defaultPay.isEmpty() && s.defaultPay.isNotEmpty()) setDefaultPay(s.defaultPay)
             s.limits.filterKeys { it !in _settings.value.limits }.forEach { (cat, amount) -> setLimit(cat, amount) }
             val newBills = s.recurring.filter { r -> cur.recurring.none { it.id == r.id } }
@@ -568,12 +730,25 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         }
         val have = (_items.value + _income.value + _unaccounted.value).map { it.id }.toSet()
         val add = d.items.filterNot { it.id in have }
-        if (add.isNotEmpty()) {
-            _items.value = _items.value + add.filterNot { it.income || it.unaccounted }
-            _income.value = _income.value + add.filter { it.income }
-            _unaccounted.value = _unaccounted.value + add.filter { it.unaccounted }
-            repo?.add(add)
-        }
+        if (add.isNotEmpty()) { put(add); repo?.add(add) }
         return add.size
+    }
+
+    /** Every entry there is; the import screen uses it to skip rows that are already here. */
+    fun allEntries(): List<Expense> = _items.value + _income.value + _unaccounted.value
+
+    /** Room left for the person's own categories. */
+    fun categorySpace(): Int = (20 - _settings.value.customCategories.size).coerceAtLeast(0)
+
+    /** Adds entries read from a spreadsheet, after creating [newCategories] for them. */
+    fun importEntries(list: List<Expense>, newCategories: List<String>) {
+        val start = _settings.value.customCategories.size
+        newCategories.forEachIndexed { i, n -> addCustomCategory(n, CATEGORY_COLORS[(start + i) % CATEGORY_COLORS.size]) }
+        if (list.isNotEmpty()) { put(list); repo?.add(list) }
+    }
+
+    private companion object {
+        /** stands in for an account's uid while the app is used without one */
+        const val LOCAL = "local"
     }
 }

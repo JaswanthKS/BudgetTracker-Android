@@ -69,6 +69,8 @@ data class Parsed(
     val paidWith: String = "",
     /** day typed with this item ("yesterday"); null when none was */
     val date: LocalDate? = null,
+    /** tags typed with this item, e.g. "hotel 120 #goa" */
+    val tags: List<String> = emptyList(),
 )
 
 private val NUMBER = Regex("""[$₹€£]?\s*(\d+(?:\.\d+)?|\.\d+)""")
@@ -128,6 +130,7 @@ private fun takeTail(text: String, words: List<Pair<String, PayMethod>>, today: 
  * "path 3.25, washing 5, nyc subway" -> items.
  * Amount can go before or after the name; a name with no amount uses its one-tap price.
  * An item can end with how it was paid and the day: "uber 20 amex yesterday". The preview shows what was understood.
+ * "#goa" anywhere in an item tags it.
  */
 fun parseEntry(
     text: String, presets: List<Preset>, learn: Map<String, String>,
@@ -135,7 +138,12 @@ fun parseEntry(
 ): List<Parsed> {
     val words = payWords(methods)
     return text.split(',', '\n', ';').map { it.trim().replace(Regex("""\s+"""), " ") }.filter { it.isNotEmpty() }
-        .map { parseItem(it, presets, learn, words, today) }
+        .map { typed ->
+            val tags = Tags.cleanAll(Tags.TYPED.findAll(typed).map { it.groupValues[1] }.toList())
+            if (tags.isEmpty()) parseItem(typed, presets, learn, words, today)
+            else parseItem(typed.replace(Tags.TYPED, " ").replace(Regex("""\s+"""), " ").trim(), presets, learn, words, today)
+                .copy(raw = typed, tags = tags)
+        }
 }
 
 private fun parseItem(

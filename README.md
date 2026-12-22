@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.14-blue" alt="Version 1.0.14">
+  <img src="https://img.shields.io/badge/version-1.1.0-blue" alt="Version 1.1.0">
   <img src="https://img.shields.io/badge/platform-Android%208.0%2B-brightgreen" alt="Android 8.0+">
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF" alt="Kotlin and Jetpack Compose">
   <img src="https://img.shields.io/badge/Firebase-Auth%20%7C%20Firestore-FFCA28" alt="Firebase">
@@ -17,9 +17,9 @@
 
 ---
 
-[Android build](app/build.gradle.kts) · **1.0.14** (code 15) · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Account deletion](DELETE_ACCOUNT.md)
+[Android build](app/build.gradle.kts) · **1.1.0** (code 16) · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Account deletion](DELETE_ACCOUNT.md)
 
-Each person signs in with their own Google account and gets a private tracker. Every phone signed in to the same account shows the same data, kept in sync, and it works offline. There's no bank linking and no ads.
+Each person signs in with their own Google account and gets a private tracker, or uses it without an account with everything kept on the phone. Every phone signed in to the same account shows the same data, kept in sync, and it works offline. There's no bank linking and no ads.
 
 ## Contents
 
@@ -38,6 +38,9 @@ Each person signs in with their own Google account and gets a private tracker. E
 - **Type it naturally:** tap **+** and write `coffee 4.50, groceries 32, bus 2.90`. Pick Today, Yesterday or any date.
 - **Automatic categories** with their own icons and colours (movie → Entertainment, uber eats → Food & drinks). Change one once and it's remembered. Works for US and India spending words.
 - **One-tap buttons** with fixed prices that each person sets up, shown as a **Quick add** row on Home and on a home-screen widget.
+- **Voice:** tap the microphone and say it instead.
+- **Tags:** add `#goa-trip` to anything to total it across categories.
+- **Split** one purchase over several categories, or with someone who owes you a share.
 - **Notes** and **receipts** on entries. Attach up to 5 photos or PDFs per entry, kept at full quality in a hidden app folder in the person's own Google Drive.
 - **Unaccounted spends** that stay out of every total and the budget, with who owes you and a **Paid back** mark.
 - **Paid with:** pick Cash, Credit card, Debit card and so on, or add your own cards and accounts with a color, last 4 digits and bill due date. Set a default, or type it: `uber 20 amex yesterday`. Insights shows the split.
@@ -45,19 +48,22 @@ Each person signs in with their own Google account and gets a private tracker. E
 **Seeing where it goes**
 - **Home:** this month's budget at a glance, a safe amount per day, where the month is heading, and today, this week and this year compared with the same point last period.
 - **Entries:** search (including notes and payment method), filter by period, category, payment method or counted/unaccounted, sort, and swipe to delete with Undo.
-- **Insights:** charts by category over time, compared with the previous period or the same period last year.
+- **Calendar:** each day's spending at a glance, with no-spend days and bills to come.
+- **Insights:** totals per tag, and charts by category over time, compared with the previous period or the same period last year.
 - **Rewind:** a month or the whole year in a few big numbers, shareable as an image.
 
 **Planning**
 - Monthly budget with optional **rollover** or a budget for just one month.
-- **Recurring bills**, **category limits**, **income** and **savings goals**.
+- **Month start:** budget from payday to payday instead of calendar months.
+- **Bills and subscriptions** that repeat weekly to yearly, with what subscriptions cost in a year.
+- **Category limits**, **income** and **savings goals**.
 - Optional morning alerts for bills and credit card payments due and categories near their limit, a **weekly summary** on Sundays and a **no-spend streak**.
 - **Per-person currency** and a USD/INR **currency converter** with daily reference rates (last rate kept for offline use).
 
 **Look and safety**
 - Material 3 Expressive design with **wallpaper colours** (Android 12+), accent colours, light/dark/black modes and ten "sky" themes.
 - **App lock** with fingerprint or screen lock, and a daily reminder.
-- **Backup and restore** to a file, and **Save as CSV** for Excel or Sheets.
+- **Backup and restore** to a file, and **Save as CSV** for Excel or Sheets, and **import from CSV**.
 - **Delete account** in Settings → Profile removes the account and all its data.
 
 ## Tech stack

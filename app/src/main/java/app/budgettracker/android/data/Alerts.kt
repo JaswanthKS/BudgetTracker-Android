@@ -97,7 +97,9 @@ object Alerts {
             .putString("bills", bills.toString())
             .putString("limits", limits.toString())
             .putString("cards", cards.toString())
-            .putString("month", today.toString().take(7))
+            // the numbers only hold for the budget month they were worked out in
+            .putString("month", monthStartOf(today).toString())
+            .putString("until", monthStartOf(today).plusMonths(1).toString())
             .apply()
     }
 
@@ -132,13 +134,14 @@ object Alerts {
                 if (key !in sent) { lines += text; sent += key }
             }
         }
-        if (this.limits && p.getString("month", null) == today.toString().take(7)) runCatching {
+        val month = p.getString("month", null).orEmpty()
+        if (this.limits && today.toString() < p.getString("until", null).orEmpty()) runCatching {
             val limits = JSONArray(p.getString("limits", "[]"))
             for (i in 0 until limits.length()) {
                 val o = limits.getJSONObject(i)
                 val spent = o.getDouble("s"); val lim = o.getDouble("l")
                 val level = if (lim <= 0) 0 else if (spent > lim) 100 else if (spent >= lim * 0.8) 80 else 0
-                val key = "lim|${o.getString("c")}|${today.toString().take(7)}|$level"
+                val key = "lim|${o.getString("c")}|$month|$level"
                 if (level > 0 && key !in sent) {
                     lines += if (level == 100) "${o.getString("c")} is over its limit: ${money(spent)} of ${money(lim)}"
                     else "${o.getString("c")} is at ${(spent / lim * 100).toInt()}% of its ${money(lim)} limit"

@@ -30,6 +30,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -59,7 +60,7 @@ private const val PRIVACY_URL = "https://apps.spacecuriosity.com/budget-tracker/
 
 /** The screen shown when nobody is signed in (first launch, and after signing out). */
 @Composable
-fun SignInScreen() {
+fun SignInScreen(onUseWithoutAccount: () -> Unit) {
     val activity = LocalContext.current as Activity
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
@@ -143,12 +144,24 @@ fun SignInScreen() {
                 }
             }
 
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = onUseWithoutAccount, enabled = !busy, shape = RoundedCornerShape(26.dp),
+                modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().height(52.dp),
+            ) { Text("Use without an account", fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Without an account, everything stays on this phone only. You can sign in later and keep it all.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 420.dp),
+            )
+
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                 Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.size(6.dp))
                 Text(
-                    "Private to your account. Nobody else can see it.",
+                    "Private to you. Nobody else can see it.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

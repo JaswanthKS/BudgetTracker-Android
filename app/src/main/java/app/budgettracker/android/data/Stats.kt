@@ -13,14 +13,14 @@ enum class Period(val label: String, val bars: Int) {
     fun start(d: LocalDate): LocalDate = when (this) {
         DAY -> d
         WEEK -> d.minusDays((d.dayOfWeek.value - 1).toLong())
-        MONTH -> d.withDayOfMonth(1)
+        MONTH -> monthStartOf(d)
         YEAR -> d.withDayOfYear(1)
     }
 
     fun step(d: LocalDate, k: Long): LocalDate = when (this) {
         DAY -> d.plusDays(k)
         WEEK -> d.plusWeeks(k)
-        MONTH -> d.withDayOfMonth(1).plusMonths(k)
+        MONTH -> monthStartOf(d).plusMonths(k)
         YEAR -> d.withDayOfYear(1).plusYears(k)
     }
 
@@ -37,7 +37,8 @@ enum class Period(val label: String, val bars: Int) {
             val e = d.plusDays(6)
             d.format(MD_FMT) + " – " + if (e.month != d.month) e.format(MD_FMT) else e.dayOfMonth.toString()
         }
-        MONTH -> d.format(MONTH_FMT)
+        // a month that starts on payday shows its dates, since "December" would be misleading
+        MONTH -> if (d.dayOfMonth == 1) d.format(MONTH_FMT) else d.format(MD_FMT) + " – " + d.plusMonths(1).minusDays(1).format(MD_FMT)
         YEAR -> d.year.toString()
     }
 }
@@ -65,9 +66,10 @@ data class Figure(val label: String, val value: Double, val previous: Double, va
 fun headlineFigures(items: List<Expense>, today: LocalDate): List<Figure> {
     val tomorrow = today.plusDays(1)
     val ws = Period.WEEK.start(today)
-    val ms = today.withDayOfMonth(1)
+    val span = monthSpan(today)
+    val ms = span.start
     val prevMonth = ms.minusMonths(1)
-    val prevMonthCut = prevMonth.plusDays(minOf(today.dayOfMonth, prevMonth.lengthOfMonth()).toLong())
+    val prevMonthCut = minOf(prevMonth.plusDays(span.dayNumber.toLong()), ms)
     val ys = today.withDayOfYear(1)
     return listOf(
         Figure("Today", items.sumRange(today, tomorrow), items.sumRange(today.minusDays(1), today), "yesterday"),
@@ -84,7 +86,7 @@ data class LimitStatus(val category: String, val spent: Double, val limit: Doubl
 
 fun limitStatuses(items: List<Expense>, limits: Map<String, Double>, today: LocalDate): List<LimitStatus> {
     if (limits.isEmpty()) return emptyList()
-    val month = items.inRange(today.withDayOfMonth(1), today.plusDays(1))
+    val month = items.inRange(monthStartOf(today), today.plusDays(1))
     return limits.map { (cat, lim) -> LimitStatus(cat, month.filter { it.category == cat }.sumOf { it.amount }, lim) }
         .sortedByDescending { it.fraction }
 }
@@ -96,7 +98,7 @@ data class BudgetStatus(
     val projected: Double?,
 )
 
-/** Rent, phone, wifi and other once-a-month bills: they happen once, so they must not be multiplied by the days left. */
+/** Rent, phone, wifi and other bills: they come on their own days, so they must not be multiplied by the days left. */
 private fun Expense.isFixed(): Boolean = id.startsWith("rec-") || category == "Bills & rent"
 
 /** Days of data needed before the month-end estimate is shown. */
@@ -108,19 +110,17 @@ private const val MIN_DAYS_FOR_PACE = 5
  */
 fun budgetStatus(items: List<Expense>, budget: Double, today: LocalDate, recurring: List<Recurring> = emptyList()): BudgetStatus? {
     if (budget <= 0) return null
-    val ms = today.withDayOfMonth(1)
-    val month = items.inRange(ms, today.plusDays(1))
+    val span = monthSpan(today)
+    val month = items.inRange(span.start, today.plusDays(1))
     val spent = month.sumOf { it.amount }
-    val dim = today.lengthOfMonth()
-    val daysLeft = dim - today.dayOfMonth + 1
+    val daysLeft = span.daysLeft
     val left = budget - spent
 
     val fixedSoFar = month.filter { it.isFixed() }.sumOf { it.amount }
     val everydaySoFar = spent - fixedSoFar
-    val thisMonth = java.time.YearMonth.from(today)
-    val fixedToCome = recurring.filter { java.time.YearMonth.parse(it.lastAdded).isBefore(thisMonth) }.sumOf { it.amount }
-    val projected = if (today.dayOfMonth < MIN_DAYS_FOR_PACE) null
-    else fixedSoFar + fixedToCome + everydaySoFar / today.dayOfMonth * dim
+    val fixedToCome = recurring.sumOf { r -> r.amount * r.dueThrough(span.end.minusDays(1)).count { !it.isBefore(span.start) } }
+    val projected = if (span.dayNumber < MIN_DAYS_FOR_PACE) null
+    else fixedSoFar + fixedToCome + everydaySoFar / span.dayNumber * span.length
 
     return BudgetStatus(budget, spent, left, maxOf(0.0, left) / daysLeft, daysLeft, projected)
 }

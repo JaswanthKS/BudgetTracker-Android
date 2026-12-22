@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import app.budgettracker.android.data.Categories
 import app.budgettracker.android.data.Expense
 import app.budgettracker.android.data.PayMethod
+import app.budgettracker.android.data.Tags
 import app.budgettracker.android.data.round2
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.delay
@@ -92,26 +93,46 @@ fun dateChipLabel(d: LocalDate, today: LocalDate): String = when (d) {
     else -> app.budgettracker.android.data.Period.DAY.longLabel(d)
 }
 
-/** Edit name, amount, date, category, how it was paid, unaccounted or receipts of one entry, or delete it. */
+/**
+ * Edit name, amount, date, category, tags, how it was paid, unaccounted or receipts of one entry, split it, or delete it.
+ * [receipts] is null without an account, since they are kept in the person's Google Drive.
+ */
 @Composable
 fun EditExpenseDialog(
     expense: Expense,
-    receipts: ReceiptEditor,
+    receipts: ReceiptEditor?,
+    recentTags: List<String>,
+    onSplit: (Expense) -> Unit,
     onAddPayMethod: (PayMethod) -> String?,
     onDismiss: () -> Unit,
     onSave: (Expense, categoryChanged: Boolean) -> Unit,
     onDelete: () -> Unit,
+    /** what to fill the form with; differs from [expense] when coming back from Split with unsaved changes */
+    start: Expense = expense,
 ) {
     val context = LocalContext.current
-    var name by remember { mutableStateOf(expense.name) }
-    var amount by remember { mutableStateOf(fmt2(expense.amount)) }
-    var date by remember { mutableStateOf(LocalDate.parse(expense.date)) }
-    var category by remember { mutableStateOf(expense.category) }
-    var note by remember { mutableStateOf(expense.note) }
-    var unaccounted by remember { mutableStateOf(expense.unaccounted) }
-    var owedBy by remember { mutableStateOf(expense.owedBy) }
-    var paidWith by remember { mutableStateOf(expense.paidWith) }
+    var name by remember { mutableStateOf(start.name) }
+    var amount by remember { mutableStateOf(fmt2(start.amount)) }
+    var date by remember { mutableStateOf(LocalDate.parse(start.date)) }
+    var category by remember { mutableStateOf(start.category) }
+    var note by remember { mutableStateOf(start.note) }
+    var unaccounted by remember { mutableStateOf(start.unaccounted) }
+    var owedBy by remember { mutableStateOf(start.owedBy) }
+    var paidWith by remember { mutableStateOf(start.paidWith) }
+    var tags by remember { mutableStateOf(start.tags.joinToString(", ")) }
     val amt = amount.toDoubleOrNull()
+    // wait for a receipt that's still uploading; one that failed must be retried or removed first
+    val ready = amt != null && amt > 0 && name.isNotBlank() && receipts?.busy != true && receipts?.hasFailed != true
+    fun edited(): Expense {
+        val owed = if (unaccounted) owedBy.trim() else ""
+        return expense.copy(
+            name = name.trim(), amount = round2(amt ?: expense.amount), date = date.toString(), category = category,
+            note = note.trim(), unaccounted = unaccounted, owedBy = owed,
+            settled = expense.settled && owed.isNotEmpty() && owed == expense.owedBy,
+            receipts = receipts?.receipts ?: expense.receipts, paidWith = if (expense.income) expense.paidWith else paidWith,
+            tags = Tags.fromText(tags),
+        )
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Edit entry") },
@@ -125,6 +146,7 @@ fun EditExpenseDialog(
                     isError = amt == null || amt <= 0,
                 )
                 OutlinedTextField(note, { note = it.take(100) }, label = { Text("Note (optional)") }, singleLine = true)
+                TagsField(tags, { tags = it }, recentTags)
                 OutlinedButton(onClick = { pickDate(context, date) { date = it } }) { Text(dateChipLabel(date, LocalDate.now())) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Category: ")
@@ -145,27 +167,16 @@ fun EditExpenseDialog(
                     }
                     if (unaccounted)
                         OutlinedTextField(owedBy, { owedBy = it.take(30) }, label = { Text("Who will pay you back? (optional)") }, singleLine = true)
+                    OutlinedButton(onClick = { onSplit(edited()) }, enabled = ready) { Text("Split this purchase") }
                 }
-                ReceiptsField(receipts, Modifier.padding(top = 4.dp))
+                if (receipts != null) ReceiptsField(receipts, Modifier.padding(top = 4.dp))
             }
         },
         confirmButton = {
             TextButton(
-                // wait for a receipt that's still uploading; one that failed must be retried or removed first
-                enabled = amt != null && amt > 0 && name.isNotBlank() && !receipts.busy && !receipts.hasFailed,
-                onClick = {
-                    val owed = if (unaccounted) owedBy.trim() else ""
-                    onSave(
-                        expense.copy(
-                            name = name.trim(), amount = round2(amt ?: expense.amount), date = date.toString(), category = category,
-                            note = note.trim(), unaccounted = unaccounted, owedBy = owed,
-                            settled = expense.settled && owed.isNotEmpty() && owed == expense.owedBy,
-                            receipts = receipts.receipts, paidWith = if (expense.income) expense.paidWith else paidWith,
-                        ),
-                        category != expense.category,
-                    )
-                },
-            ) { Text(if (receipts.busy) "Uploading…" else "Save") }
+                enabled = ready,
+                onClick = { onSave(edited(), category != expense.category) },
+            ) { Text(if (receipts?.busy == true) "Uploading…" else "Save") }
         },
         dismissButton = {
             Row {
