@@ -7,6 +7,11 @@
         <exclude domain="database" path="." />
         <!-- used without an account: stays off Google's servers, but moves in a phone-to-phone transfer -->
         <exclude domain="file" path="local/" />
+        <!-- small copies of spending for the widget and notifications -->
+        <exclude domain="sharedpref" path="local_budget.xml" />
+        <exclude domain="sharedpref" path="budget_widget.xml" />
+        <exclude domain="sharedpref" path="alerts.xml" />
+        <exclude domain="sharedpref" path="weekly.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="database" path="." />

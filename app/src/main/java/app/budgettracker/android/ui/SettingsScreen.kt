@@ -189,7 +189,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
         }
         Gap(12)
         Text("Month starts on", fontSize = 15.sp, fontWeight = FontWeight.Medium)
-        Text("Choose your payday to budget from one pay to the next. Totals, limits and Insights follow it.", fontSize = 13.sp,
+        Text("Choose your payday to budget from one pay to the next. Totals, limits, Insights and Rewind follow it.", fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Gap(6)
         DropdownField(

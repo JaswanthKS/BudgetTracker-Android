@@ -103,6 +103,12 @@ object Alerts {
             .apply()
     }
 
+    /** Removes the copy of the budget kept for alerts. The on/off switches stay. */
+    fun forget(context: Context) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove("bills").remove("limits").remove("cards").remove("sent").remove("month").remove("until").apply()
+    }
+
     /** Works out what is worth saying today and posts one notification, skipping anything already sent. */
     internal fun check(context: Context) {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

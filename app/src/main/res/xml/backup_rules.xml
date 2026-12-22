@@ -3,4 +3,8 @@
 <full-backup-content>
     <exclude domain="database" path="." />
     <exclude domain="file" path="local/" />
+    <exclude domain="sharedpref" path="local_budget.xml" />
+    <exclude domain="sharedpref" path="budget_widget.xml" />
+    <exclude domain="sharedpref" path="alerts.xml" />
+    <exclude domain="sharedpref" path="weekly.xml" />
 </full-backup-content>

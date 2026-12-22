@@ -6,10 +6,10 @@ All releases of Budget Tracker. Version numbers match `versionName` (and `versio
 - Calendar: a month view in Entries. Darker days cost more, a tick marks a no-spend day and a dot marks a bill to come. Tap a day to see its entries or add to it.
 - Split a purchase: from Edit entry, divide one amount over several categories, or mark a share as owed to you (saved as unaccounted).
 - Bills and subscriptions: bills can repeat every week, 2 weeks, month, 3 months or year, can be edited, and subscriptions show what they cost in a year.
-- Use without an account: everything stays on the phone. Sign in later from Settings → Profile and it is all added to your account.
+- Use without an account: everything stays on the phone and out of Google's cloud backup. Sign in later from Settings → Profile and it is all added to your account.
 - Voice: tap the microphone in the add sheet and say `coffee 4.50, taxi 20`. The phone's own speech screen does the listening.
 - Tags: type `hotel 120 #goa-trip` or use the Tags box. Filter by tag in Entries, and see totals per tag in Insights.
-- Month starts on: pick your payday, and the budget, limits, totals and Insights follow it.
+- Month starts on: pick your payday, and the budget, limits, totals, Insights and Rewind follow it.
 - Import from CSV: bring in entries from another app, a bank or a spreadsheet, with a check before anything is added. Rows already here are skipped.
 
 ## 1.0.14 (15)

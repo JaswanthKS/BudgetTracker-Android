@@ -203,8 +203,12 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Deletes everything kept on this phone and goes back to the first screen. */
     fun deleteLocal() {
-        LocalBudget.clear(getApplication<Application>(), everything = true)
+        val app = getApplication<Application>()
+        LocalBudget.clear(app, everything = true)
         attach(Firebase.auth.currentUser)
+        // the small copies behind the morning alerts and the weekly summary go too
+        Alerts.forget(app)
+        Weekly.forget(app)
     }
 
     private fun openLocal(app: Application) {
