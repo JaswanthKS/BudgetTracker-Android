@@ -15,7 +15,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -27,7 +26,6 @@ import app.budgettracker.android.data.Goal
 import app.budgettracker.android.data.LocalBudget
 import app.budgettracker.android.data.Preset
 import app.budgettracker.android.data.Settings
-import app.budgettracker.android.data.decodeBackup
 import app.budgettracker.android.data.encodeBackup
 import app.budgettracker.android.ui.Appearance
 import app.budgettracker.android.ui.ProfilePrefs
@@ -84,7 +82,7 @@ class StoreShots {
         )
     }
 
-    private fun sample(): BudgetData {
+    fun sample(): BudgetData {
         val now = YearMonth.from(today)
         val items = listOf(3L to 1.12, 2L to 0.93, 1L to 1.2, 0L to 1.0).flatMap { (back, k) -> month(now.minusMonths(back), k) } +
             listOf(1, 15).map { d -> Expense(date = now.atDay(d).toString(), name = "Paycheck", amount = 2150.0, category = "Other", income = true) } +
@@ -160,134 +158,6 @@ class StoreShots {
         }
     }
 
-    /** Every page under You, plus the end of Home. Not store pictures: for judging the design. */
-    @Test fun pages() {
-        val t = "x"
-        com.google.firebase.FirebaseApp.initializeApp(ctx)
-        LocalBudget.turnOn(ctx)
-        LocalBudget.write(ctx, encodeBackup(sample()))
-        ProfilePrefs.set(ctx, "Maya")
-        Appearance.set(ctx, ThemeMode.LIGHT)
-        ActivityScenario.launch(MainActivity::class.java).use { s ->
-            rule.waitUntil(20_000) { rule.onAllNodesWithText("Latest").fetchSemanticsNodes().isNotEmpty() }
-            bars(s)
-            rule.onNodeWithText("Unaccounted").performScrollTo()
-            shoot(s, "$t-00-home")
-            rule.onNodeWithText("Unaccounted").performClick()
-            shoot(s, "$t-01-unaccounted")
-            rule.onNodeWithText("You").tap()
-            shoot(s, "$t-02-you")
-            rule.onNodeWithText("Help and feedback").performScrollTo()
-            shoot(s, "$t-03-you-end")
-            fun page(name: String, n: String, act: () -> Unit = {}) {
-                rule.onNodeWithText(name).performScrollTo().tap()
-                go()
-                act()
-                shoot(s, "$t-$n")
-                rule.onNodeWithContentDescription("Back").performScrollTo().tap()
-                go()
-            }
-            page("Budget", "10-budget") {
-                // the pencil, a new amount, Save
-                form(rule.onNodeWithContentDescription("Change the budget")) {
-                    type("2500.50")
-                    shoot(s, "$t-10-dialog")
-                    rule.onNodeWithText("Save").tap()
-                }
-                go()
-                soon { saved().budget == 2500.5 }
-                rule.onNodeWithText("Month starts on").tap()
-                shoot(s, "$t-10-month")
-                rule.onNodeWithText("Close").tap()
-            }
-            page("Category limits", "11-limits") {
-                form(rule.onNodeWithText("Groceries")) {
-                    rule.onNodeWithText("Remove limit").tap()
-                }
-                go()
-                soon { saved().limits.keys == setOf("Food & drinks", "Entertainment") }
-                form(rule.onNodeWithText("Add a limit")) {
-                    type("150")
-                    shoot(s, "$t-11-dialog")
-                    rule.onNodeWithText("Add").tap()
-                }
-                go()
-                soon { saved().limits.size == 3 }
-            }
-            page("One-tap buttons", "12-buttons") {
-                form(rule.onNodeWithText("Bagel")) {
-                    rule.onNodeWithText("Move up").tap()
-                    shoot(s, "$t-12-dialog")
-                    rule.onNodeWithText("Save").tap()
-                }
-                go()
-                soon { saved().presets.map { it.name } == listOf("Subway", "Bagel", "Iced coffee", "Laundry") }
-                form(rule.onNodeWithText("Laundry")) {
-                    rule.onNodeWithText("Remove button").tap()
-                }
-                go()
-                soon { saved().presets.size == 3 }
-            }
-            page("Savings goals", "13-goals") {
-                form(rule.onNodeWithText("Lisbon trip")) {
-                    type("60")
-                    rule.onNodeWithText("Add").tap()
-                }
-                go()
-                soon { saved().goals.single().saved == 1000.0 }
-            }
-            page("Bills and subscriptions", "14-bills")
-            page("Categories", "15-categories") {
-                form(rule.onNodeWithText("Add a category")) {
-                    type("Plants")
-                    shoot(s, "$t-15-dialog")
-                    rule.onNodeWithText("Add").tap()
-                }
-                go()
-                soon { saved().customCategories.map { it.name } == listOf("Plants") }
-            }
-            page("Payment methods", "16-payments") {
-                rule.onNodeWithText("Debit card").tap()
-                rule.onNodeWithText("Move up").tap()
-                shoot(s, "$t-16-dialog")
-                rule.onNodeWithText("Make it the default").tap()
-                go()
-                soon { saved().defaultPaidWith == "Debit card" }
-            }
-            page("Currency", "17-currency")
-            page("Currency converter", "18-converter")
-            page("Alerts", "19-alerts")
-            page("Data and backup", "20-data")
-            page("Help and feedback", "21-help")
-            rule.onNodeWithText("Maya").performScrollTo().tap()
-            shoot(s, "$t-22-profile")
-        }
-    }
-
-    private fun go() { if (rule.mainClock.autoAdvance) rule.waitForIdle() else repeat(4) {
-        rule.mainClock.advanceTimeBy(200)
-        org.robolectric.shadows.ShadowLooper.idleMainLooper(200, java.util.concurrent.TimeUnit.MILLISECONDS)
-    } }
-
-    /** Fills the first field of the open form. */
-    private fun type(text: String) {
-        rule.onAllNodes(hasSetTextAction()).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetText) { it(androidx.compose.ui.text.AnnotatedString(text)) }
-        go()
-    }
-
-    /** A dialog with a text field never settles in this simulator, not even a plain one, so time is moved by hand while it is open. */
-    private fun form(open: androidx.compose.ui.test.SemanticsNodeInteraction, use: () -> Unit) {
-        rule.mainClock.autoAdvance = false
-        open.tap()
-        use()
-        rule.mainClock.autoAdvance = true
-        rule.waitForIdle()
-    }
-    private fun androidx.compose.ui.test.SemanticsNodeInteraction.tap() { performClick(); go() }
-
-    /** Saving happens in the background, so give it a moment. */
-    private fun soon(ok: () -> Boolean) = rule.waitUntil(8_000) { ok() }.also { go() }
-
-    /** What is on the phone right now, not only on screen. */
-    private fun saved(): Settings = decodeBackup(LocalBudget.read(ctx)!!)!!.settings
+    @Test fun light() = tour(ThemeMode.LIGHT)
+    @Test fun black() = tour(ThemeMode.BLACK)
 }
