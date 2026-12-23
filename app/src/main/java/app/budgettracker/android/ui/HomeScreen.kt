@@ -51,6 +51,7 @@ import app.budgettracker.android.data.money
 import app.budgettracker.android.data.moneyShort
 import app.budgettracker.android.data.monthSpan
 import app.budgettracker.android.data.runningTotals
+import app.budgettracker.android.data.unaccountedGlance
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
@@ -78,9 +79,12 @@ private fun BigAmount(value: Double) {
 fun HomeScreen(
     vm: BudgetViewModel, notify: Notify,
     onSeeAll: () -> Unit, onSearch: () -> Unit, onCalendar: () -> Unit, onEditButtons: () -> Unit,
+    /** true = open on every month, because someone still owes money from before this one */
+    onUnaccounted: (allTime: Boolean) -> Unit,
 ) {
     val items by vm.items.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val unaccounted by vm.unaccounted.collectAsStateWithLifecycle()
     val syncError by vm.syncError.collectAsStateWithLifecycle()
     val local by vm.local.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<Expense?>(null) }
@@ -197,6 +201,24 @@ fun HomeScreen(
                                     extrasText(x) + (if (x.note.isNotBlank()) " · ${x.note}" else "")
                             }) { editing = it }
                         }
+                    }
+                }
+
+                // ---------- kept out of the budget: only when there is some, or someone still owes ----------
+                remember(unaccounted, today, MonthStart.day) { unaccountedGlance(unaccounted, today) }?.let { g ->
+                    Gap(14)
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(24.dp)).background(cardColor())
+                            .clickable(onClickLabel = "See unaccounted entries") { onUnaccounted(g.owedEarlier) }.padding(horizontal = 16.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Unaccounted", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(g.line, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                color = if (g.owers.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
+                        }
+                        if (g.spent > 0) Text(money(g.spent), fontSize = 16.sp, fontWeight = FontWeight.Bold, style = Tnum, maxLines = 1)
+                        PathIcon(Icons24.CHEVRON, MaterialTheme.colorScheme.onSurfaceVariant, 16.dp, 2.2f)
                     }
                 }
                 BottomSpace()
