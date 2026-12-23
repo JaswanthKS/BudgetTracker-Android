@@ -68,6 +68,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -261,38 +263,23 @@ fun ReceiptsField(editor: ReceiptEditor, modifier: Modifier = Modifier) {
     }
 
     Column(modifier.fillMaxWidth()) {
-        Text("Receipts", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("Full quality, kept in your Google Drive", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Gap(8)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            editor.items.forEach { item ->
-                key(item.key) {
-                    ReceiptThumb(
-                        item,
-                        onOpen = {
-                            val saved = item.saved
-                            when {
-                                saved != null -> viewing = saved
-                                !item.uploading -> editor.upload(item)
-                            }
-                        },
-                        onRemove = { editor.remove(item) },
-                    )
-                }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            SettingIcon(Icons24.RECEIPT, size = 44.dp)
+            Column(Modifier.weight(1f)) {
+                Text("Receipts", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text("Kept in your Google Drive", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (editor.canAdd) Box {
-                Column(
-                    Modifier.size(72.dp).clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
-                        .clickable { menu = true },
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                Box(
+                    Modifier.size(52.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                        .clickable(onClickLabel = "Add a receipt") { menu = true }.semantics { contentDescription = "Add a receipt" },
+                    contentAlignment = Alignment.Center,
                 ) {
                     if (editor.busy && editor.items.none { it.uploading }) {
                         CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                     } else {
                         PathIcon(Icons24.PLUS, MaterialTheme.colorScheme.primary, 22.dp, 2.2f)
                     }
-                    Text("Add", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text("Take a photo") }, onClick = {
@@ -324,6 +311,23 @@ fun ReceiptsField(editor: ReceiptEditor, modifier: Modifier = Modifier) {
                         runCatching { document.launch(arrayOf("application/pdf")) }
                             .onFailure { onMessage("Couldn’t open your files") }
                     })
+                }
+            }
+        }
+        if (editor.items.isNotEmpty()) Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            editor.items.forEach { item ->
+                key(item.key) {
+                    ReceiptThumb(
+                        item,
+                        onOpen = {
+                            val saved = item.saved
+                            when {
+                                saved != null -> viewing = saved
+                                !item.uploading -> editor.upload(item)
+                            }
+                        },
+                        onRemove = { editor.remove(item) },
+                    )
                 }
             }
         }
