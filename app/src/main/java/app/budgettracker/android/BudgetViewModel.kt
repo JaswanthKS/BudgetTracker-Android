@@ -112,18 +112,14 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         // without an account: write the file after each change, one save at a time
         viewModelScope.launch {
             for (ask in localSaves) {
-                println("SHOT loop asked uid=$uid loaded=${_loaded.value}")
                 if (uid != LOCAL || !_loaded.value) continue
                 val text = exportBackup()
                 try {
                     withContext(Dispatchers.IO) { LocalBudget.write(getApplication<Application>(), text) }
-                    println("SHOT loop wrote ${text.length}")
                     _syncError.value = null
                 } catch (e: CancellationException) {
-                    println("SHOT loop cancelled $e")
                     throw e
                 } catch (e: Exception) {
-                    println("SHOT loop failed $e")
                     Report.problem("save on phone", e)
                     _syncError.value = "Couldn't save on this phone. Is its storage full?"
                 }

@@ -25,8 +25,6 @@ import app.budgettracker.android.data.encodeBackup
 import app.budgettracker.android.ui.Appearance
 import app.budgettracker.android.ui.ProfilePrefs
 import app.budgettracker.android.ui.ThemeMode
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.launch
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -82,38 +80,12 @@ class StoreShotsPages {
             if (runCatching { ok(decodeBackup(LocalBudget.read(ctx)!!)!!.settings) }.getOrDefault(false)) { println("SHOT saved: $what"); return }
         }
         shoot("failed")
-        val now = runCatching { decodeBackup(LocalBudget.read(ctx)!!)!!.settings }
-        scenario.onActivity { a ->
-            val vm = androidx.lifecycle.ViewModelProvider(a)[BudgetViewModel::class.java]
-            println("SHOT vm budget=${vm.settings.value.budget} error=${vm.syncError.value} local=${vm.local.value} loaded=${vm.loaded.value} export=${decodeBackup(vm.exportBackup())?.settings?.budget}")
-            println("SHOT files " + a.filesDir + " vs " + ctx.filesDir + " " + File(a.filesDir, "local").listFiles()?.joinToString { it.name + ":" + it.length() + ":" + it.lastModified() })
-            val f = BudgetViewModel::class.java.getDeclaredField("localSaves").apply { isAccessible = true }.get(vm)
-            println("SHOT channel $f")
-            println("SHOT main ${kotlinx.coroutines.Dispatchers.Main} immediate=${kotlinx.coroutines.Dispatchers.Main.immediate}")
-            val steps = java.util.Collections.synchronizedList(mutableListOf<String>())
-            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main.immediate).launch {
-                steps += "start"
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { steps += "io" }
-                steps += "back"
-            }
-            repeat(20) { go(40); Thread.sleep(20) }
-            println("SHOT steps $steps")
-            val scope = androidx.lifecycle.ViewModel::class.java.methods.map { it.name }.take(3)
-            println("SHOT jobs " + vm.viewModelScope.coroutineContext[kotlinx.coroutines.Job]!!.children.joinToString { it.toString() } + " ctx=" + vm.viewModelScope.coroutineContext + scope)
-            Thread.getAllStackTraces().filter { "Default" in it.key.name }.forEach { (t, st) -> println("SHOT thread ${t.name} ${t.state} " + st.take(6).joinToString(" < ") { it.className.substringAfterLast('.') + "." + it.methodName }) }
-            fun field(n: String) = BudgetViewModel::class.java.getDeclaredField(n).apply { isAccessible = true }.get(vm)
-            fun onDisk() = decodeBackup(LocalBudget.read(a)!!)?.settings?.budget
-            println("SHOT repo ${field("repo")} uid=${field("uid")} disk=${onDisk()}")
-            vm.setBudget(2600.0)
-            println("SHOT at once ${onDisk()}")
-            repeat(10) { Thread.sleep(50) }; println("SHOT after sleep ${onDisk()}")
-            go(400); println("SHOT after looper ${onDisk()}")
-            repeat(10) { go(40); Thread.sleep(50) }; println("SHOT after both ${onDisk()} error=${vm.syncError.value}")
-            org.robolectric.shadows.ShadowLog.getLogs().filter { "tomic" in it.tag }.takeLast(4).forEach { println("SHOT log ${it.tag} ${it.msg} ${it.throwable}") }
-            println("SHOT direct " + runCatching { LocalBudget.write(a, vm.exportBackup()); decodeBackup(LocalBudget.read(a)!!)?.settings?.budget })
-        }
-        error("Not saved: $what. File: ${now.exceptionOrNull() ?: now.getOrNull()?.budget}, on=${LocalBudget.isOn(ctx)}")
+        error("Not saved: $what. File: ${LocalBudget.read(ctx)?.takeLast(900)}")
     }
+
+    /** The library remembers the first test's application, which would send this test's saves to another folder. */
+    private fun forgetEarlierApp() = androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory::class.java
+        .getDeclaredField("_instance").apply { isAccessible = true }.set(null, null)
 
     private fun shoot(name: String) {
         scenario.onActivity { a ->
@@ -144,6 +116,7 @@ class StoreShotsPages {
     private fun walk(mode: ThemeMode) {
         val t = "p-" + mode.name.lowercase()
         com.google.firebase.FirebaseApp.initializeApp(ctx)
+        forgetEarlierApp()
         LocalBudget.turnOn(ctx)
         LocalBudget.write(ctx, encodeBackup(StoreShots().sample()))
         ProfilePrefs.set(ctx, "Maya")
