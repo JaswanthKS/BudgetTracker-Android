@@ -3,7 +3,7 @@
 You can delete your Budget Tracker account and all of its data at any time.
 
 ## In the app (instant)
-1. Open Budget Tracker and go to **Settings**.
+1. Open Budget Tracker and go to **You** (called Settings before version 1.2.0).
 2. Scroll to **Account** and tap **Delete account**.
 3. Confirm, then pick your Google account when asked.
 

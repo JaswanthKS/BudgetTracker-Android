@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.KeyboardOptions
@@ -26,7 +24,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,19 +42,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.budgettracker.android.data.Categories
-import app.budgettracker.android.data.Expense
-import app.budgettracker.android.data.PayMethod
-import app.budgettracker.android.data.Tags
 import app.budgettracker.android.data.round2
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.util.Locale
-
-@Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier = modifier, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-}
 
 /** Tap to open a list of categories. */
 @Composable
@@ -91,100 +80,6 @@ fun dateChipLabel(d: LocalDate, today: LocalDate): String = when (d) {
     today -> "Today"
     today.minusDays(1) -> "Yesterday"
     else -> app.budgettracker.android.data.Period.DAY.longLabel(d)
-}
-
-/**
- * Edit name, amount, date, category, tags, how it was paid, unaccounted or receipts of one entry, split it, or delete it.
- * [receipts] is null without an account, since they are kept in the person's Google Drive.
- */
-@Composable
-fun EditExpenseDialog(
-    expense: Expense,
-    receipts: ReceiptEditor?,
-    recentTags: List<String>,
-    onSplit: (Expense) -> Unit,
-    onAddPayMethod: (PayMethod) -> String?,
-    onDismiss: () -> Unit,
-    onSave: (Expense, categoryChanged: Boolean) -> Unit,
-    onDelete: () -> Unit,
-    /** what to fill the form with; differs from [expense] when coming back from Split with unsaved changes */
-    start: Expense = expense,
-) {
-    val context = LocalContext.current
-    var name by remember { mutableStateOf(start.name) }
-    var amount by remember { mutableStateOf(fmt2(start.amount)) }
-    var date by remember { mutableStateOf(LocalDate.parse(start.date)) }
-    var category by remember { mutableStateOf(start.category) }
-    var note by remember { mutableStateOf(start.note) }
-    var unaccounted by remember { mutableStateOf(start.unaccounted) }
-    var owedBy by remember { mutableStateOf(start.owedBy) }
-    var paidWith by remember { mutableStateOf(start.paidWith) }
-    var tags by remember { mutableStateOf(start.tags.joinToString(", ")) }
-    val amt = amount.toDoubleOrNull()
-    // wait for a receipt that's still uploading; one that failed must be retried or removed first
-    val ready = amt != null && amt > 0 && name.isNotBlank() && receipts?.busy != true && receipts?.hasFailed != true
-    fun edited(): Expense {
-        val owed = if (unaccounted) owedBy.trim() else ""
-        return expense.copy(
-            name = name.trim(), amount = round2(amt ?: expense.amount), date = date.toString(), category = category,
-            note = note.trim(), unaccounted = unaccounted, owedBy = owed,
-            settled = expense.settled && owed.isNotEmpty() && owed == expense.owedBy,
-            receipts = receipts?.receipts ?: expense.receipts, paidWith = if (expense.income) expense.paidWith else paidWith,
-            tags = Tags.fromText(tags),
-        )
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Edit entry") },
-        text = {
-            // scrolls on small phones now that receipts can make it taller
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Item") }, singleLine = true)
-                OutlinedTextField(
-                    amount, { amount = it }, label = { Text("Amount (${CurrencyPref.current.symbol})") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    isError = amt == null || amt <= 0,
-                )
-                OutlinedTextField(note, { note = it.take(100) }, label = { Text("Note (optional)") }, singleLine = true)
-                TagsField(tags, { tags = it }, recentTags)
-                OutlinedButton(onClick = { pickDate(context, date) { date = it } }) { Text(dateChipLabel(date, LocalDate.now())) }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Category: ")
-                    CategoryPicker(category, { category = it }, MaterialTheme.colorScheme.primary)
-                }
-                if (category != expense.category)
-                    Text("Every “${name.trim()}” will use this category from now on.", fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (!expense.income) {
-                    PaidWithPicker(paidWith, { paidWith = it }, onAddPayMethod)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Unaccounted")
-                            Text("Not counted in your budget or totals", fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Switch(checked = unaccounted, onCheckedChange = { unaccounted = it })
-                    }
-                    if (unaccounted)
-                        OutlinedTextField(owedBy, { owedBy = it.take(30) }, label = { Text("Who will pay you back? (optional)") }, singleLine = true)
-                    OutlinedButton(onClick = { onSplit(edited()) }, enabled = ready) { Text("Split this purchase") }
-                }
-                if (receipts != null) ReceiptsField(receipts, Modifier.padding(top = 4.dp))
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = ready,
-                onClick = { onSave(edited(), category != expense.category) },
-            ) { Text(if (receipts?.busy == true) "Uploading…" else "Save") }
-        },
-        dismissButton = {
-            Row {
-                TextButton(onClick = onDelete) { Text("Delete", color = MaterialTheme.colorScheme.error) }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
-            }
-        },
-    )
 }
 
 /**

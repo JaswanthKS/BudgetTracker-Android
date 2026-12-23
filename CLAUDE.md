@@ -74,8 +74,10 @@ An older version of the app drops fields it doesn't know when it edits an entry.
 ## UI
 
 - Use the theme colors, not hard-coded black or white text.
-- Check changes in light, dark and black, with wallpaper colors on, and on a light and a dark sky.
-- Leave room for the floating bar so the last card isn't hidden.
+- There are two themes, Light and Black. Check changes in both. Colors the Material scheme has no slot for are in `LocalEmber`.
+- A page with the orange top starts with `Hero`, then `SheetColumn`. Other pages add `statusBarsPadding()` themselves.
+- End every page with `BottomSpace()`.
+- A page behind You uses `SubPage`, with `SettingRow`, `SwitchRow` and one `PageButton` from `ui/SettingsParts.kt`. Forms open in a dialog.
 
 ## Dependencies
 

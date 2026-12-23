@@ -38,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -62,7 +61,7 @@ import app.budgettracker.android.data.Expense
 import app.budgettracker.android.data.money
 
 /** Digits that line up in columns (every digit is the same width). */
-val Tnum = TextStyle(fontFeatureSettings = "tnum")
+val Tnum = TextStyle(fontFamily = Figtree, fontFeatureSettings = "tnum")
 
 /** The name shown in the greeting. Kept on this phone; falls back to the Google account's first name. */
 object ProfilePrefs {
@@ -96,6 +95,9 @@ object Icons24 {
     const val LIST = "M5 6h14 M5 12h14 M5 18h14"
     const val BARS = "M6 20V11 M12 20V5 M18 20v-6"
     const val SLIDERS = "M4 7h10 M18 7h2 M4 17h2 M10 17h10 M16 5v4 M8 15v4"
+    const val PERSON = "M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8z M4 21c1-5 4-7 8-7s7 2 8 7"
+    const val FILTER = "M4 7h16 M7 12h10 M10 17h4"
+    const val BACK = "M15 6l-6 6 6 6"
     const val PLUS = "M12 5v14 M5 12h14"
     const val CHEVRON = "M9 6l6 6-6 6"
     const val CALENDAR = "M5 6h14v14H5z M5 10h14 M9 3v4 M15 3v4"
@@ -116,17 +118,29 @@ object Icons24 {
     const val HELP = "M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18z M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7 M12 17h.01"
     const val MIC = "M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3z M5.5 11a6.5 6.5 0 0 0 13 0 M12 17.5V21"
     const val REPEAT = "M17 3l3.5 3.5L17 10 M20.5 6.5H7a4 4 0 0 0-4 4v.5 M7 21l-3.5-3.5L7 14 M3.5 17.5H17a4 4 0 0 0 4-4V13"
+    const val BOLT = "M13 3L5 14h6l-1 7 9-11h-6l0-7z"
+    const val STAR = "M12 4l2.4 5 5.6.7-4 3.9 1 5.4-5-2.7L7 19l1-5.4-4-3.9 5.6-.7z"
+    const val PEN = "M4 20l1-4L16 5l3 3L8 19z M13.5 7.5l3 3"
+    const val UPLOAD = "M12 20V9 M7.5 13.5L12 9l4.5 4.5 M5 4h14"
+    const val GRID = "M5 4h14v16H5z M5 10h14 M11 10v10"
+    const val MAIL = "M4 6h16v12H4z M4 7l8 6 8-6"
+    const val SHIELD = "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z M9 12l2 2 4-4"
+    const val CASH = "M3 6h18v12H3z M12 14.5a2.5 2.5 0 1 0 0-5a2.5 2.5 0 0 0 0 5z"
+    const val GIFT = "M4 10h16v10H4z M3 7h18v3H3z M12 7v13 M12 7c-2-4-5-3-4 0 M12 7c2-4 5-3 4 0"
+    const val BIN = "M5 7h14 M10 7V4h4v3 M7 7l1 13h8l1-13 M10.5 11v5 M13.5 11v5"
+    const val SPLIT = "M12 20v-7 M12 13L5 6 M12 13l7-7 M5 10V6h4 M15 6h4v4"
+    const val NOTE = "M5 5h14v14H5z M8.5 10h7 M8.5 14h4"
     const val LOGOUT = "M9 20H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h4 M15.5 16.5L20 12l-4.5-4.5 M20 12H9"
 }
 
 private class CatStyle(val path: String, val color: Color)
 
 private val styles = mapOf(
-    "Food & drinks" to CatStyle("M5 8h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V8z M16 10h2a2 2 0 0 1 0 4h-2 M8 3v2 M12 3v2", Color(0xFFE08A2B)),
-    "Transport" to CatStyle("M5 16v-4l2-5h10l2 5v4 M5 12h14 M7 16v2 M17 16v2", Color(0xFF3D7BE0)),
-    "Groceries" to CatStyle("M3 4h2l2.4 10h9.2L19 7H6.2 M9 19.5h.01 M16 19.5h.01", Color(0xFF2FA05E)),
-    "Laundry" to CatStyle("M12 3s6 6.2 6 10.5a6 6 0 0 1-12 0C6 9.2 12 3 12 3z", Color(0xFF17A2B8)),
-    "Bills & rent" to CatStyle("M6 3h12v18l-3-2-3 2-3-2-3 2V3z M9 8h6 M9 12h6", Color(0xFF8B5CD6)),
+    "Food & drinks" to CatStyle("M7 3v7a3 3 0 0 0 3 0V3 M8.5 10v11 M17 3c-3 2-3 8-3 10h3v8", Color(0xFFE0500F)),
+    "Transport" to CatStyle("M9 3h6a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z M5 10h14 M8 21l2-4 M16 21l-2-4 M9 13.5h.01 M15 13.5h.01", Color(0xFF3E7BFA)),
+    "Groceries" to CatStyle("M3 4h2l2.4 10h9.2L19 7H6.2 M9 19.5h.01 M16 19.5h.01", Color(0xFF1F9D6B)),
+    "Laundry" to CatStyle("M7 3h10a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z M12 17.5a4.5 4.5 0 1 0 0-9a4.5 4.5 0 0 0 0 9z M8 6.5h.01", Color(0xFF14A08F)),
+    "Bills & rent" to CatStyle("M5 21V5l7-2v18 M12 9h7v12 M3 21h18 M8 9h.01 M8 13h.01 M15.5 13h.01 M15.5 17h.01", Color(0xFF8B5CD6)),
     "Entertainment" to CatStyle("M4 6h16v12H4z M10 9.5l5 2.5-5 2.5z", Color(0xFFD6457A)),
     "Shopping" to CatStyle("M6 8h12l-1 12H7L6 8z M9 8a3 3 0 0 1 6 0", Color(0xFFC79A12)),
     "Health & fitness" to CatStyle("M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z", Color(0xFFE0524D)),
@@ -145,59 +159,29 @@ private fun styleOf(category: String): CatStyle =
 
 fun catColor(category: String): Color = styleOf(category).color
 
+/** Like [catColor], for charts that compare categories: bills are neutral there. */
+@Composable
+fun chartColor(category: String): Color = if (category == "Bills & rent") LocalEmber.current.bills else catColor(category)
+
 /** A rounded colored square with the category's icon. */
 @Composable
 fun CategoryTile(category: String, size: Dp = 42.dp) {
     val st = styleOf(category)
-    val onSky = Appearance.sky != null
-    // on a sky the tile is a light chip with the category color as the icon, so it reads on any blue
-    val ink = if (onSky) lerp(st.color, Color.Black, 0.15f)
-        else if (isDarkAppearance()) lerp(st.color, Color.White, 0.25f) else lerp(st.color, Color.Black, 0.2f)
-    // Material 3 Expressive: every category gets its own shape (scalloped, clover, sunny, rounded square, circle)
+    val dark = isDarkAppearance()
+    val ink = if (dark) lerp(st.color, Color.White, 0.25f) else lerp(st.color, Color.Black, 0.2f)
     Box(
-        Modifier.size(size).clip(shapeFor(category))
-            .background(if (onSky) Color.White.copy(alpha = 0.9f) else st.color.copy(alpha = if (isDarkAppearance()) 0.24f else 0.18f)),
+        Modifier.size(size).clip(RoundedCornerShape(35)).background(st.color.copy(alpha = if (dark) 0.24f else 0.16f)),
         contentAlignment = Alignment.Center,
-    ) { PathIcon(st.path, ink, size * 0.52f) }
+    ) { PathIcon(st.path, ink, size * 0.5f) }
 }
 
-/** White cards on a soft grey page in light mode; slightly raised cards in dark mode. */
+/** Cards: a quiet warm grey on white, or nearly black on black. */
 @Composable
-fun cardColor(): Color {
-    // on a sky theme cards are frosted glass over the gradient
-    Appearance.sky?.let { return Color.White.copy(alpha = if (it.dark) 0.14f else 0.60f) }
-    return if (isDarkAppearance()) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
-}
+fun cardColor(): Color = LocalEmber.current.soft
 
-/** Like [cardColor] but solid, for sheets and anything that sits over other content. */
+/** Sheets and anything else that sits over other content: the page's own color. */
 @Composable
-fun sheetColor(): Color {
-    val sky = Appearance.sky ?: return cardColor()
-    return if (sky.dark) lerp(sky.stops.last(), Color.White, 0.10f) else Color.White
-}
-
-/** The page behind every screen: the sky's gradient, plus faint stars on the night skies. */
-@Composable
-fun SkyBackdrop(sky: Sky, modifier: Modifier = Modifier) {
-    Box(
-        modifier.drawWithCache {
-            val brush = sky.page
-            val stars = if (!sky.stars) emptyList() else {
-                val rnd = java.util.Random(7L)
-                List(48) {
-                    val x = rnd.nextFloat() * size.width
-                    val y = rnd.nextFloat() * size.height
-                    val r = (0.6f + rnd.nextFloat() * 1.4f) * density
-                    Triple(Offset(x, y), r, 0.25f + rnd.nextFloat() * 0.55f)
-                }
-            }
-            onDrawBehind {
-                drawRect(brush)
-                stars.forEach { (c, r, a) -> drawCircle(Color.White.copy(alpha = a), r, c) }
-            }
-        },
-    )
-}
+fun sheetColor(): Color = MaterialTheme.colorScheme.background
 
 @Composable
 fun AppCard(modifier: Modifier = Modifier, padding: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
@@ -209,21 +193,8 @@ fun AppCard(modifier: Modifier = Modifier, padding: Dp = 16.dp, content: @Compos
 /** Big, quiet heading for a block of the page. */
 @Composable
 fun BlockTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    Text(text, modifier, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
 }
-
-/**
- * Corner shape for row [i] of [n] in a segmented list: big rounded ends, small corners between rows
- * (the rows sit 3 dp apart, Material 3 Expressive style).
- */
-fun groupShape(i: Int, n: Int): RoundedCornerShape {
-    val top = if (i == 0) 24.dp else 6.dp
-    val bottom = if (i == n - 1) 24.dp else 6.dp
-    return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
-}
-
-/** Space between rows of a segmented list. */
-val SegmentGap = 3.dp
 
 /** A small tappable box that opens a menu: label on top, current choice below. */
 @Composable
@@ -253,21 +224,21 @@ fun extrasText(e: Expense): String =
 @Composable
 fun ExpenseRow(e: Expense, meta: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
-        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp),
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 22.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        CategoryTile(e.category)
+        CategoryTile(e.category, 46.dp)
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(e.name, Modifier.weight(1f, fill = false), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(e.name, Modifier.weight(1f, fill = false), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // a small receipt mark when one is attached
                 if (e.receipts.isNotEmpty()) Box(Modifier.padding(start = 6.dp)) {
                     PathIcon(Icons24.RECEIPT, MaterialTheme.colorScheme.onSurfaceVariant, 14.dp, 2f)
                 }
             }
-            Text(meta, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(meta, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text(money(e.amount), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, style = Tnum)
+        Text(money(e.amount), fontSize = 16.sp, fontWeight = FontWeight.Bold, style = Tnum)
     }
 }
 
@@ -278,7 +249,7 @@ fun rememberTick(): () -> Unit {
     return { h.performHapticFeedback(HapticFeedbackType.LongPress) }
 }
 
-/** Edit / delete dialog for one entry, wired to the view model. Shows nothing while [editing] is null. */
+/** Edit / delete sheet for one entry, wired to the view model. Shows nothing while [editing] is null. */
 @Composable
 fun EditEntryHost(vm: BudgetViewModel, notify: Notify, editing: Expense?, onClose: () -> Unit) {
     val e = editing ?: return
@@ -298,7 +269,7 @@ fun EditEntryHost(vm: BudgetViewModel, notify: Notify, editing: Expense?, onClos
         }
         return
     }
-    EditExpenseDialog(
+    EditExpenseSheet(
         expense = e,
         receipts = if (local) null else receipts,
         recentTags = recentTags(vm),
@@ -330,7 +301,10 @@ fun EditEntryHost(vm: BudgetViewModel, notify: Notify, editing: Expense?, onClos
 
 /** The Google account photo in a circle, or the first letter of the name while it loads (or if there is none). */
 @Composable
-fun Avatar(photoUrl: String?, letter: Char, size: Dp = 48.dp) {
+fun Avatar(
+    photoUrl: String?, letter: Char, size: Dp = 48.dp,
+    fill: Color = MaterialTheme.colorScheme.primary, ink: Color = MaterialTheme.colorScheme.onPrimary,
+) {
     val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, photoUrl) {
         value = if (photoUrl.isNullOrBlank() || !photoUrl.startsWith("https://")) null else withContext(Dispatchers.IO) {
             runCatching {
@@ -338,10 +312,10 @@ fun Avatar(photoUrl: String?, letter: Char, size: Dp = 48.dp) {
             }.getOrNull()
         }
     }
-    Box(Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(CircleShape).background(fill), contentAlignment = Alignment.Center) {
         val b = bitmap
         if (b != null) Image(b, contentDescription = "Profile photo", Modifier.size(size), contentScale = ContentScale.Crop)
-        else Text(letter.uppercase(), fontSize = (size.value * 0.38f).sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimary)
+        else Text(letter.uppercase(), fontSize = (size.value * 0.38f).sp, fontWeight = FontWeight.Bold, color = ink)
     }
 }
 
@@ -402,7 +376,7 @@ fun Donut(parts: List<Pair<Color, Double>>, modifier: Modifier = Modifier, conte
     val track = MaterialTheme.colorScheme.surfaceVariant
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
-            val w = 20.dp.toPx()
+            val w = 27.dp.toPx()
             val inset = w / 2
             val sz = Size(size.width - w, size.height - w)
             if (total <= 0) drawArc(track, 0f, 360f, false, Offset(inset, inset), sz, style = Stroke(w))

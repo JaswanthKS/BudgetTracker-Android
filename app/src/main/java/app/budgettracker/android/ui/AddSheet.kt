@@ -1,7 +1,6 @@
 package app.budgettracker.android.ui
 
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
@@ -135,17 +134,14 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, startDate: String? = null, onD
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = sheetColor(),
-        // sheetColor() isn't a theme color, so without this plain Text fell back to a dark ink on the dark sheet
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
     ) {
         Column(Modifier.padding(bottom = 12.dp).navigationBarsPadding().imePadding()) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-            Text("Add spending", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp)
-            Text("Type or say one or more. They're sorted for you.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("What did you spend?", fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp)
             Gap(14)
-            val fieldFill = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-            androidx.compose.material3.TextField(
+            OutlinedTextField(
                 value = text, onValueChange = { text = it },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 placeholder = { Text("coffee 4.50, groceries 32") },
@@ -156,45 +152,36 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, startDate: String? = null, onD
                 },
                 singleLine = true,
                 shape = RoundedCornerShape(20.dp),
-                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 18.sp),
+                textStyle = androidx.compose.material3.LocalTextStyle.current.copy(fontSize = 18.sp, fontWeight = FontWeight.Medium),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { submit() }),
-                colors = androidx.compose.material3.TextFieldDefaults.colors(
-                    focusedContainerColor = fieldFill, unfocusedContainerColor = fieldFill,
-                    focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                    unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                    unfocusedBorderColor = MaterialTheme.colorScheme.primary,
                 ),
             )
 
             // what the app understood
             if (parsed.isNotEmpty()) {
                 Gap(14)
-                Text(
-                    "${good.size} item${if (good.size == 1) "" else "s"} found", Modifier.padding(start = 4.dp, bottom = 8.dp),
-                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                // a segmented list: one rounded row per item
-                Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
-                    parsed.forEachIndexed { i, p ->
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    parsed.forEach { p ->
                         if (p.ok) Row(
-                            Modifier.fillMaxWidth().clip(groupShape(i, parsed.size))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.06f))
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            CategoryTile(p.category, 40.dp)
+                            CategoryTile(p.category, 46.dp)
                             Column(Modifier.weight(1f)) {
-                                Text(p.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(p.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 CategoryPicker(p.category, { c ->
                                     vm.learn(p.name, c); notify("${p.name} is now always $c", null)
-                                }, MaterialTheme.colorScheme.primary, chip = true)
+                                })
                                 // how it was paid and the day, when they were typed with the item
                                 val typed = listOfNotNull(p.paidWith.ifBlank { null }, p.date?.let { dateChipLabel(it, today) },
                                     p.tags.joinToString(" ") { "#$it" }.ifBlank { null })
                                 if (typed.isNotEmpty()) Text(typed.joinToString(" · "), Modifier.padding(top = 4.dp), fontSize = 12.sp,
                                     maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Text(money(p.amount), fontSize = 16.sp, fontWeight = FontWeight.Bold, style = Tnum)
+                            Text(money(p.amount), fontSize = 17.sp, fontWeight = FontWeight.Bold, style = Tnum)
                         } else Text(
                             "“${p.raw}” needs an amount", Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
                             fontSize = 14.sp, color = MaterialTheme.colorScheme.error,
@@ -217,8 +204,6 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, startDate: String? = null, onD
             }
 
             Gap(14)
-            Text("When", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Gap(6)
             val other = date != today && date != yesterday
             ConnectedButtonGroup(
                 listOf("Yesterday", "Today", if (other) dateChipLabel(date, today) else "Pick date"),
@@ -230,10 +215,10 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, startDate: String? = null, onD
                         else -> { pickDate(context, date) { pickedDate = if (it == LocalDate.now()) null else it.toString() } }
                     }
                 },
-                fontSize = 13,
+                fontSize = 14,
             )
 
-            Gap(14)
+            Gap(8)
             // how it was paid: one dropdown, like the concessions "Paid with" in A-List
             PaidWithPicker(paidWith, { pickedPay = it }, vm::addPayMethod)
 
@@ -241,15 +226,14 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, startDate: String? = null, onD
             // keep it out of the budget: a switch row instead of a chip
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.06f))
                     .clickable { unaccounted = !unaccounted }.padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Don’t count in budget", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Saves it as unaccounted", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Count in budget", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    if (unaccounted) Text("Saved as unaccounted, not in your totals", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                androidx.compose.material3.Switch(checked = unaccounted, onCheckedChange = { unaccounted = it })
+                androidx.compose.material3.Switch(checked = !unaccounted, onCheckedChange = { unaccounted = !it })
             }
             if (unaccounted) {
                 Gap(8)
@@ -298,7 +282,7 @@ fun AddSheet(vm: BudgetViewModel, notify: Notify, startDate: String? = null, onD
                 onClick = { submit() },
                 enabled = !receipts.busy,
                 modifier = Modifier.padding(horizontal = 20.dp).padding(top = 12.dp).fillMaxWidth().height(58.dp),
-                shape = RoundedCornerShape(50),
+                shape = RoundedCornerShape(24.dp),
             ) {
                 PathIcon(Icons24.PLUS, MaterialTheme.colorScheme.onPrimary, 20.dp, 2.4f)
                 if (receipts.busy) Text("  Uploading receipt…", fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)

@@ -4,7 +4,6 @@ import app.budgettracker.android.data.CurrencyPref
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -38,12 +37,12 @@ import app.budgettracker.android.data.Expense
 import app.budgettracker.android.data.LocalBudget
 import app.budgettracker.android.data.Repo
 import app.budgettracker.android.data.money
-import app.budgettracker.android.ui.Appearance
+import app.budgettracker.android.ui.EmberInk
+import app.budgettracker.android.ui.EmberOnBlack
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import java.time.LocalDate
 
-private val Ink = Color(0xFF111111)
 private val White = ColorProvider(Color.White)
 private val Faded = ColorProvider(Color(0xCCFFFFFF))
 
@@ -56,7 +55,7 @@ class BudgetWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         CurrencyPref.load(context)
         val snap = WidgetStore.read(context)
-        val accent = Appearance.storedDarkShade(context)
+        val accent = EmberOnBlack
         provideContent { Content(snap, accent) }
     }
 
@@ -71,7 +70,7 @@ class BudgetWidget : GlanceAppWidget() {
             Spacer(GlanceModifier.height(8.dp))
             when {
                 !s.signedIn -> Text("Open Budget Tracker to get started", style = TextStyle(color = Faded, fontSize = 13.sp))
-                s.buttons.isEmpty() -> Text("Add one-tap buttons in the app's Settings", style = TextStyle(color = Faded, fontSize = 13.sp))
+                s.buttons.isEmpty() -> Text("Add one-tap buttons in the app, under You", style = TextStyle(color = Faded, fontSize = 13.sp))
                 else -> s.buttons.take(4).chunked(2).forEach { row ->
                     Row(GlanceModifier.fillMaxWidth()) {
                         row.forEach { b ->
@@ -86,7 +85,7 @@ class BudgetWidget : GlanceAppWidget() {
                                 ) {
                                     Text(
                                         "${b.name} ${money(b.amount)}", maxLines = 1,
-                                        style = TextStyle(color = ColorProvider(if (accent.luminance() > 0.42f) Ink else Color.White), fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                                        style = TextStyle(color = ColorProvider(EmberInk), fontSize = 13.sp, fontWeight = FontWeight.Medium),
                                     )
                                 }
                             }

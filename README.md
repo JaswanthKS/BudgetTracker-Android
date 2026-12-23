@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.1.0-blue" alt="Version 1.1.0">
+  <img src="https://img.shields.io/badge/version-1.2.0-blue" alt="Version 1.2.0">
   <img src="https://img.shields.io/badge/platform-Android%208.0%2B-brightgreen" alt="Android 8.0+">
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF" alt="Kotlin and Jetpack Compose">
   <img src="https://img.shields.io/badge/Firebase-Auth%20%7C%20Firestore-FFCA28" alt="Firebase">
@@ -17,7 +17,7 @@
 
 ---
 
-[Android build](app/build.gradle.kts) · **1.1.0** (code 16) · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Account deletion](DELETE_ACCOUNT.md)
+[Android build](app/build.gradle.kts) · **1.2.0** (code 17) · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Account deletion](DELETE_ACCOUNT.md)
 
 Each person signs in with their own Google account and gets a private tracker, or uses it without an account with everything kept on the phone. Every phone signed in to the same account shows the same data, kept in sync, and it works offline. There's no bank linking and no ads.
 
@@ -61,10 +61,10 @@ Each person signs in with their own Google account and gets a private tracker, o
 - **Per-person currency** and a USD/INR **currency converter** with daily reference rates (last rate kept for offline use).
 
 **Look and safety**
-- Material 3 Expressive design with **wallpaper colours** (Android 12+), accent colours, light/dark/black modes and ten "sky" themes.
+- Two themes: **Light** (orange on white) and **Black** (true black for OLED screens).
 - **App lock** with fingerprint or screen lock, and a daily reminder.
 - **Backup and restore** to a file, and **Save as CSV** for Excel or Sheets, and **import from CSV**.
-- **Delete account** in Settings → Profile removes the account and all its data.
+- **Delete account** in You → your name at the top removes the account and all its data.
 
 ## Tech stack
 
@@ -86,7 +86,7 @@ app/src/main/java/app/budgettracker/android/
 ├── MainActivity.kt         entry point
 ├── BudgetViewModel.kt      app state shared by every screen
 ├── data/                   parsing, budget maths, Firestore sync, receipts, reminders, rates, backup
-├── ui/                     Compose screens (Home, Entries, Insights, Settings, add sheet, theme)
+├── ui/                     Compose screens (Home, Entries, Insights, You, add sheet, theme)
 └── widget/                 home-screen widget
 firestore.rules             database security rules (each person can only reach their own data)
 PRIVACY.md                  pointer to the hosted privacy policy
@@ -143,6 +143,6 @@ The app stores one document per person per month, so a family group stays far be
 - The Drive permission (`drive.appdata`) can only reach the app's own hidden folder, not any other Drive files.
 - Firestore rules let each person read and write only their own data.
 - Privacy policy: https://apps.spacecuriosity.com/budget-tracker/privacy/
-- Delete your account: in the app under Settings → Profile → Delete account, or see https://apps.spacecuriosity.com/budget-tracker/delete-account/
+- Delete your account: in the app under You → your name at the top → Delete account, or see https://apps.spacecuriosity.com/budget-tracker/delete-account/
 
 **Handling an emailed deletion request:** in Firebase, delete the user under Authentication → Users, then delete `users/{uid}` in Firestore. Receipts are in the person's own Drive, so point them to Google Drive → Settings → Manage apps → Budget Tracker → Options → Delete hidden app data.
