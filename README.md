@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.1.0-blue" alt="Version 1.1.0">
+  <img src="https://img.shields.io/badge/version-1.2.0-blue" alt="Version 1.2.0">
   <img src="https://img.shields.io/badge/platform-Android%208.0%2B-brightgreen" alt="Android 8.0+">
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF" alt="Kotlin and Jetpack Compose">
   <img src="https://img.shields.io/badge/Firebase-Auth%20%7C%20Firestore-FFCA28" alt="Firebase">
@@ -17,7 +17,7 @@
 
 ---
 
-[Android build](app/build.gradle.kts) · **1.1.0** (code 16) · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Account deletion](DELETE_ACCOUNT.md)
+[Android build](app/build.gradle.kts) · **1.2.0** (code 17) · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Account deletion](DELETE_ACCOUNT.md)
 
 Each person signs in with their own Google account and gets a private tracker, or uses it without an account with everything kept on the phone. Every phone signed in to the same account shows the same data, kept in sync, and it works offline. There's no bank linking and no ads.
 
@@ -61,7 +61,7 @@ Each person signs in with their own Google account and gets a private tracker, o
 - **Per-person currency** and a USD/INR **currency converter** with daily reference rates (last rate kept for offline use).
 
 **Look and safety**
-- Material 3 Expressive design with **wallpaper colours** (Android 12+), accent colours, light/dark/black modes and ten "sky" themes.
+- Two themes: **Light** (orange on white) and **Black** (true black for OLED screens).
 - **App lock** with fingerprint or screen lock, and a daily reminder.
 - **Backup and restore** to a file, and **Save as CSV** for Excel or Sheets, and **import from CSV**.
 - **Delete account** in Settings → Profile removes the account and all its data.

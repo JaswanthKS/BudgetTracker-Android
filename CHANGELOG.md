@@ -2,6 +2,15 @@
 
 All releases of Budget Tracker. Version numbers match `versionName` (and `versionCode`) in `app/build.gradle.kts`.
 
+## 1.2.0 (17)
+- New look: a bold orange top with your month as a rising line, clearer lists and simple colored icons.
+- Two themes, **Light** and **Black** (true black, for OLED screens). Pick one under You → Theme. They replace the accents, wallpaper colors and skies. Until you pick, the app matches your phone; if you used Light, Dark or Black before, that carries over.
+- Home shows what matters now: this month, your one-tap buttons and your latest entries. Budget details, limits, bills, income, savings goals and Rewind moved to Insights.
+- The same thing bought twice in a day is one row, such as “Dryer ×2”. Tap it to see each one.
+- Entries: categories are one tap away, and search and filters open from the top. Unaccounted spending, who owes you and **Mark as paid back** are here too, under Unaccounted.
+- Insights: tap a category to look at it alone, and charts start at your first entry instead of showing empty months.
+- Settings is now called **You**. The tabs stay in place while you scroll, with + always in the middle.
+
 ## 1.1.0 (16)
 - Calendar: a month view in Entries. Darker days cost more, a tick marks a no-spend day and a dot marks a bill to come. Tap a day to see its entries or add to it.
 - Split a purchase: from Edit entry, divide one amount over several categories, or mark a share as owed to you (saved as unaccounted).

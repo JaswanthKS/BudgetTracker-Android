@@ -69,7 +69,7 @@ fun PaidWithPicker(current: String, onPick: (String) -> Unit, onAdd: (PayMethod)
     Box(modifier) {
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.06f))
+                .background(cardColor())
                 .clickable { open = true }.padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -150,7 +150,7 @@ fun PayMethodDialog(
                         if (dueDay == 0) "No bill due date" else "Bill due on the ${ordinal(dueDay)}",
                         listOf("No bill due date") + (1..31).map { "The ${ordinal(it)}" }, { dueDay = it }, Modifier.fillMaxWidth(),
                     )
-                    if (dueDay > 0) Text("You’re reminded 3 days before, the day before and on the day, if Bill alerts is on in Settings.",
+                    if (dueDay > 0) Text("You’re reminded 3 days before, the day before and on the day, if Bill alerts is on.",
                         fontSize = 12.sp, color = quiet)
                 }
                 Text("Color", fontSize = 13.sp, color = quiet)
