@@ -142,7 +142,8 @@ private fun MainScaffold(vm: BudgetViewModel) {
                             onSeeAll = { tab = Tab.ENTRIES },
                             onSearch = { entriesStart = "search"; tab = Tab.ENTRIES },
                             onCalendar = { entriesStart = "calendar"; tab = Tab.ENTRIES },
-                            onEditButtons = { settingsStart = "budget"; tab = Tab.SETTINGS },
+                            onEditButtons = { settingsStart = "buttons"; tab = Tab.SETTINGS },
+                            onSetBudget = { settingsStart = "budget"; tab = Tab.SETTINGS },
                             onUnaccounted = { allTime -> entriesStart = if (allTime) "unaccounted-all" else "unaccounted"; tab = Tab.ENTRIES },
                         )
                         Tab.ENTRIES -> EntriesScreen(
