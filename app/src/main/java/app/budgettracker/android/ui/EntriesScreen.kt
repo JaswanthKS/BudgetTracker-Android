@@ -235,7 +235,7 @@ fun EntriesScreen(
                 LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                     sections.forEach { s ->
                         item(key = "h${s.key}") {
-                            Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(top = 18.dp, bottom = 4.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(top = 18.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(s.title, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (sortIdx != 2) Text(money(s.total), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, style = Tnum)
                             }

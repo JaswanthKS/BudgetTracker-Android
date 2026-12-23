@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import app.budgettracker.android.R
 
 /** The two looks: an orange top on white, or true black, which saves battery on OLED screens. */
@@ -154,9 +155,10 @@ private val EmberType = Typography().run {
     Typography(
         displayLarge.copy(fontFamily = Figtree), displayMedium.copy(fontFamily = Figtree), displaySmall.copy(fontFamily = Figtree),
         headlineLarge.copy(fontFamily = Figtree), headlineMedium.copy(fontFamily = Figtree), headlineSmall.copy(fontFamily = Figtree),
-        titleLarge.copy(fontFamily = Figtree), titleMedium.copy(fontFamily = Figtree), titleSmall.copy(fontFamily = Figtree),
-        bodyLarge.copy(fontFamily = Figtree), bodyMedium.copy(fontFamily = Figtree), bodySmall.copy(fontFamily = Figtree),
-        labelLarge.copy(fontFamily = Figtree), labelMedium.copy(fontFamily = Figtree), labelSmall.copy(fontFamily = Figtree),
+        titleLarge.copy(fontFamily = Figtree), titleMedium.copy(fontFamily = Figtree, letterSpacing = 0.sp), titleSmall.copy(fontFamily = Figtree, letterSpacing = 0.sp),
+        // Figtree is already open enough; Material's extra tracking makes small text look loose
+        bodyLarge.copy(fontFamily = Figtree, letterSpacing = 0.sp), bodyMedium.copy(fontFamily = Figtree, letterSpacing = 0.sp), bodySmall.copy(fontFamily = Figtree, letterSpacing = 0.sp),
+        labelLarge.copy(fontFamily = Figtree, letterSpacing = 0.sp), labelMedium.copy(fontFamily = Figtree, letterSpacing = 0.sp), labelSmall.copy(fontFamily = Figtree, letterSpacing = 0.sp),
     )
 }
 

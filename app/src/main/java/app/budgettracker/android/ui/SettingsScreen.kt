@@ -80,6 +80,7 @@ import app.budgettracker.android.data.Rates
 import app.budgettracker.android.data.convertAmount
 import app.budgettracker.android.data.rateText
 import app.budgettracker.android.data.money
+import app.budgettracker.android.data.moneyShort
 import app.budgettracker.android.data.round2
 import java.time.LocalDate
 
@@ -745,7 +746,7 @@ fun SettingsScreen(vm: BudgetViewModel, notify: Notify, startPage: String = "mai
             Gap(12)
             // ----- pages -----
             val rows = listOf(
-                Triple("Budget and buttons", if (settings.budget > 0) "${money(settings.budget)} / month" else "Not set", "budget"),
+                Triple("Budget and buttons", if (settings.budget > 0) moneyShort(settings.budget) else "Not set", "budget"),
                 Triple("Bills and subscriptions", if (settings.recurring.isEmpty()) "None yet" else "${settings.recurring.size}", "bills"),
                 Triple("Categories", if (settings.customCategories.isEmpty() && settings.learn.isEmpty()) "Add your own" else "${settings.customCategories.size} yours", "categories"),
                 Triple("Payment methods", settings.defaultPaidWith.ifBlank { null }?.let { "Default: $it" } ?: "Cards, cash and more", "payments"),
