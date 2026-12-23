@@ -127,6 +127,9 @@ object Icons24 {
     const val SHIELD = "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z M9 12l2 2 4-4"
     const val CASH = "M3 6h18v12H3z M12 14.5a2.5 2.5 0 1 0 0-5a2.5 2.5 0 0 0 0 5z"
     const val GIFT = "M4 10h16v10H4z M3 7h18v3H3z M12 7v13 M12 7c-2-4-5-3-4 0 M12 7c2-4 5-3 4 0"
+    const val BIN = "M5 7h14 M10 7V4h4v3 M7 7l1 13h8l1-13 M10.5 11v5 M13.5 11v5"
+    const val SPLIT = "M12 20v-7 M12 13L5 6 M12 13l7-7 M5 10V6h4 M15 6h4v4"
+    const val NOTE = "M5 5h14v14H5z M8.5 10h7 M8.5 14h4"
     const val LOGOUT = "M9 20H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h4 M15.5 16.5L20 12l-4.5-4.5 M20 12H9"
 }
 
@@ -246,7 +249,7 @@ fun rememberTick(): () -> Unit {
     return { h.performHapticFeedback(HapticFeedbackType.LongPress) }
 }
 
-/** Edit / delete dialog for one entry, wired to the view model. Shows nothing while [editing] is null. */
+/** Edit / delete sheet for one entry, wired to the view model. Shows nothing while [editing] is null. */
 @Composable
 fun EditEntryHost(vm: BudgetViewModel, notify: Notify, editing: Expense?, onClose: () -> Unit) {
     val e = editing ?: return
@@ -266,7 +269,7 @@ fun EditEntryHost(vm: BudgetViewModel, notify: Notify, editing: Expense?, onClos
         }
         return
     }
-    EditExpenseDialog(
+    EditExpenseSheet(
         expense = e,
         receipts = if (local) null else receipts,
         recentTags = recentTags(vm),

@@ -57,13 +57,18 @@ private fun PayDot(color: Color, size: Dp = 12.dp) = Box(Modifier.size(size).cli
  * [current] is "" when nothing is picked. [onAdd] saves a new method and returns a message if it can't.
  */
 @Composable
-fun PaidWithPicker(current: String, onPick: (String) -> Unit, onAdd: (PayMethod) -> String?, modifier: Modifier = Modifier) {
+fun PaidWithPicker(
+    current: String, onPick: (String) -> Unit, onAdd: (PayMethod) -> String?, modifier: Modifier = Modifier,
+    /** what to tap, when it should look different from the usual box */
+    anchor: (@Composable (open: () -> Unit) -> Unit)? = null,
+) {
     var open by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     // a method that was hidden or removed later stays selectable on the entry that uses it
     val options = (listOf("") + PaidWith.visible.map { it.label }).let { if (current in it) it else it + current }
     Box(modifier) {
-        Row(
+        if (anchor != null) anchor { open = true }
+        else Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                 .background(cardColor())
                 .clickable { open = true }.padding(horizontal = 14.dp, vertical = 14.dp),
