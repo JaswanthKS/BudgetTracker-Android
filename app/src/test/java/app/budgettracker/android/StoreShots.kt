@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -26,6 +27,7 @@ import app.budgettracker.android.data.Goal
 import app.budgettracker.android.data.LocalBudget
 import app.budgettracker.android.data.Preset
 import app.budgettracker.android.data.Settings
+import app.budgettracker.android.data.decodeBackup
 import app.budgettracker.android.data.encodeBackup
 import app.budgettracker.android.ui.Appearance
 import app.budgettracker.android.ui.ProfilePrefs
@@ -94,12 +96,17 @@ class StoreShots {
                 presets = listOf(Preset("Subway", 3.0), Preset("Iced coffee", 5.25), Preset("Bagel", 4.5), Preset("Laundry", 4.0)),
                 limits = mapOf("Food & drinks" to 250.0, "Groceries" to 300.0, "Entertainment" to 120.0),
                 goals = listOf(Goal("g", "Lisbon trip", 1500.0, 940.0)),
+                recurring = listOf(
+                    app.budgettracker.android.data.Recurring.create("r1", "Rent share", 1180.0, app.budgettracker.android.data.Every.MONTH, now.plusMonths(1).atDay(1), false),
+                    app.budgettracker.android.data.Recurring.create("r2", "Phone bill", 45.0, app.budgettracker.android.data.Every.MONTH, now.plusMonths(1).atDay(3), false),
+                    app.budgettracker.android.data.Recurring.create("r3", "Music", 10.99, app.budgettracker.android.data.Every.MONTH, now.plusMonths(1).atDay(9), true),
+                ),
             ),
         )
     }
 
     private fun shoot(scenario: ActivityScenario<MainActivity>, name: String) {
-        bars(scenario)
+        bars(scenario); bars(scenario)
         scenario.onActivity { a ->
             val decor = a.window.decorView
             val pic = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
@@ -169,16 +176,90 @@ class StoreShots {
             rule.onNodeWithText("Unaccounted").performClick()
             shoot(s, "$t-01-unaccounted")
             rule.onNodeWithText("You").performClick()
+            shoot(s, "$t-02-you")
             rule.onNodeWithText("Help and feedback").performScrollTo()
-            shoot(s, "$t-02-you-end")
-            listOf("Budget and buttons", "Bills and subscriptions", "Categories", "Payment methods", "Currency and region", "Currency converter", "Data and backup", "Help and feedback").forEachIndexed { i, page ->
-                rule.onNodeWithText(page).performScrollTo().performClick()
+            shoot(s, "$t-03-you-end")
+            fun page(name: String, n: String, act: () -> Unit = {}) {
+                rule.onNodeWithText(name).performScrollTo().performClick()
                 rule.waitForIdle()
-                shoot(s, "$t-1$i")
-                if (i == 0) { rule.onNodeWithText("Category limits").performScrollTo(); shoot(s, "$t-1${i}b") }
-                s.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+                act()
+                shoot(s, "$t-$n")
+                rule.onNodeWithContentDescription("Back").performScrollTo().performClick()
                 rule.waitForIdle()
             }
+            page("Budget", "10-budget") {
+                // the pencil, a new amount, Save
+                rule.onNodeWithContentDescription("Change the budget").performClick()
+                rule.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("2500.50")
+                shoot(s, "$t-10-dialog")
+                rule.onNodeWithText("Save").performClick()
+                rule.waitForIdle()
+                soon { saved().budget == 2500.5 }
+                rule.onNodeWithText("Month starts on").performClick()
+                shoot(s, "$t-10-month")
+                rule.onNodeWithText("Close").performClick()
+            }
+            page("Category limits", "11-limits") {
+                rule.onNodeWithText("Groceries").performClick()
+                rule.onNodeWithText("Remove limit").performClick()
+                rule.waitForIdle()
+                soon { saved().limits.keys == setOf("Food & drinks", "Entertainment") }
+                rule.onNodeWithText("Add a limit").performClick()
+                rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("150")
+                shoot(s, "$t-11-dialog")
+                rule.onNodeWithText("Add").performClick()
+                rule.waitForIdle()
+                soon { saved().limits.size == 3 }
+            }
+            page("One-tap buttons", "12-buttons") {
+                rule.onNodeWithText("Bagel").performClick()
+                rule.onNodeWithText("Move up").performClick()
+                shoot(s, "$t-12-dialog")
+                rule.onNodeWithText("Save").performClick()
+                rule.waitForIdle()
+                soon { saved().presets.map { it.name } == listOf("Subway", "Bagel", "Iced coffee", "Laundry") }
+                rule.onNodeWithText("Laundry").performClick()
+                rule.onNodeWithText("Remove button").performClick()
+                rule.waitForIdle()
+                soon { saved().presets.size == 3 }
+            }
+            page("Savings goals", "13-goals") {
+                rule.onNodeWithText("Lisbon trip").performClick()
+                rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("60")
+                rule.onNodeWithText("Add").performClick()
+                rule.waitForIdle()
+                soon { saved().goals.single().saved == 1000.0 }
+            }
+            page("Bills and subscriptions", "14-bills")
+            page("Categories", "15-categories") {
+                rule.onNodeWithText("Add a category").performClick()
+                rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Plants")
+                shoot(s, "$t-15-dialog")
+                rule.onNodeWithText("Add").performClick()
+                rule.waitForIdle()
+                soon { saved().customCategories.map { it.name } == listOf("Plants") }
+            }
+            page("Payment methods", "16-payments") {
+                rule.onNodeWithText("Debit card").performClick()
+                rule.onNodeWithText("Move up").performClick()
+                shoot(s, "$t-16-dialog")
+                rule.onNodeWithText("Make it the default").performClick()
+                rule.waitForIdle()
+                soon { saved().defaultPaidWith == "Debit card" }
+            }
+            page("Currency", "17-currency")
+            page("Currency converter", "18-converter")
+            page("Alerts", "19-alerts")
+            page("Data and backup", "20-data")
+            page("Help and feedback", "21-help")
+            rule.onNodeWithText("Maya").performScrollTo().performClick()
+            shoot(s, "$t-22-profile")
         }
     }
+
+    /** Saving happens in the background, so give it a moment. */
+    private fun soon(ok: () -> Boolean) = rule.waitUntil(8_000) { ok() }
+
+    /** What is on the phone right now, not only on screen. */
+    private fun saved(): Settings = decodeBackup(LocalBudget.read(ctx))!!.settings
 }
