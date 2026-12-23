@@ -101,6 +101,14 @@ class StoreShotsPages {
             val scope = androidx.lifecycle.ViewModel::class.java.methods.map { it.name }.take(3)
             println("SHOT jobs " + vm.viewModelScope.coroutineContext[kotlinx.coroutines.Job]!!.children.joinToString { it.toString() } + " ctx=" + vm.viewModelScope.coroutineContext + scope)
             Thread.getAllStackTraces().filter { "Default" in it.key.name }.forEach { (t, st) -> println("SHOT thread ${t.name} ${t.state} " + st.take(6).joinToString(" < ") { it.className.substringAfterLast('.') + "." + it.methodName }) }
+            fun field(n: String) = BudgetViewModel::class.java.getDeclaredField(n).apply { isAccessible = true }.get(vm)
+            fun onDisk() = decodeBackup(LocalBudget.read(a)!!)?.settings?.budget
+            println("SHOT repo ${field("repo")} uid=${field("uid")} disk=${onDisk()}")
+            vm.setBudget(2600.0)
+            println("SHOT at once ${onDisk()}")
+            repeat(10) { Thread.sleep(50) }; println("SHOT after sleep ${onDisk()}")
+            go(400); println("SHOT after looper ${onDisk()}")
+            repeat(10) { go(40); Thread.sleep(50) }; println("SHOT after both ${onDisk()} error=${vm.syncError.value}")
             println("SHOT direct " + runCatching { LocalBudget.write(a, vm.exportBackup()); decodeBackup(LocalBudget.read(a)!!)?.settings?.budget })
         }
         error("Not saved: $what. File: ${now.exceptionOrNull() ?: now.getOrNull()?.budget}, on=${LocalBudget.isOn(ctx)}")
