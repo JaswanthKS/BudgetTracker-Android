@@ -30,7 +30,7 @@ class StoreShotsDialogCheck {
     @get:Rule val rule = createEmptyComposeRule()
     private fun settles(name: String, content: @Composable () -> Unit) {
         com.google.firebase.FirebaseApp.initializeApp(androidx.test.core.app.ApplicationProvider.getApplicationContext())
-        androidx.test.espresso.IdlingPolicies.setMasterPolicyTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+        Class.forName("androidx.test.espresso.IdlingPolicies").getMethod("setMasterPolicyTimeout", Long::class.javaPrimitiveType, java.util.concurrent.TimeUnit::class.java).invoke(null, 8L, java.util.concurrent.TimeUnit.SECONDS)
         val s = androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java)
         val ok = runCatching { s.onActivity { a -> a.setContent { MaterialTheme { content() } } }; rule.waitForIdle() }
         println("SHOT check $name -> " + (if (ok.isSuccess) "settles" else "never settles"))
