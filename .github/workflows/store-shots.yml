@@ -19,7 +19,7 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: ~/.m2/repository
           key: robolectric-14
@@ -40,9 +40,22 @@ jobs:
             "configuration_version": "1"
           }
           JSON
+      - name: Fetch the simulator image
+        run: |
+          v=14-robolectric-10818077-i7; d=~/.m2/repository/org/robolectric/android-all-instrumented/$v; mkdir -p $d; cd $d
+          for x in pom jar pom.sha512 jar.sha512; do
+            f=android-all-instrumented-$v.$x
+            [ -s $f ] || curl -fsSL --retry 8 --retry-all-errors --retry-delay 20 -o $f https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$v/$f
+          done; ls -la
       - name: Capture
         run: ./gradlew testDebugUnitTest --tests '*StoreShots*' -i 2>&1 | grep -vE '^(Picked|Caching|Task|Build cache|file or dir|Skipping)' | tail -400
         shell: bash -o pipefail {0}
+      - uses: actions/cache/save@v4
+        if: always()
+        continue-on-error: true
+        with:
+          path: ~/.m2/repository
+          key: robolectric-14
       - name: Print the pictures
         if: always()
         run: |
