@@ -261,5 +261,5 @@ class StoreShots {
     private fun soon(ok: () -> Boolean) = rule.waitUntil(8_000) { ok() }
 
     /** What is on the phone right now, not only on screen. */
-    private fun saved(): Settings = decodeBackup(LocalBudget.read(ctx))!!.settings
+    private fun saved(): Settings = decodeBackup(LocalBudget.read(ctx)!!)!!.settings
 }
