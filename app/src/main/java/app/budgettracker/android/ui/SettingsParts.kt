@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.budgettracker.android.data.CurrencyPref
 import app.budgettracker.android.data.amountText
-import app.budgettracker.android.data.readAmount
+import app.budgettracker.android.data.typedAmount
 
 // What the You page and the pages behind it are made of.
 
@@ -200,7 +200,7 @@ fun OneAmountDialog(
     clearLabel: String? = null, onClear: () -> Unit = {}, onSave: (Double) -> Unit,
 ) {
     var text by remember { mutableStateOf(if (initial > 0) amountText(initial) else "") }
-    val amount = readAmount(text)
+    val amount = typedAmount(text)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },

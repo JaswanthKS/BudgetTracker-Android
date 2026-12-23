@@ -5,7 +5,7 @@ fun amountText(x: Double): String =
     if (x % 1.0 == 0.0) x.toLong().toString() else String.format(java.util.Locale.US, "%.2f", x)
 
 /** What was typed in an amount field, or null when it isn't an amount above zero. */
-fun readAmount(text: String): Double? =
+fun typedAmount(text: String): Double? =
     text.trim().let { if (GROUPED.matches(it)) it.replace(",", "") else it }.toDoubleOrNull()?.takeIf { it.isFinite() }?.let { round2(it) }?.takeIf { it > 0 }
 
 /** "2,400" and "1,00,000": commas between groups of digits. "1,5" is left alone, since it may mean one and a half. */

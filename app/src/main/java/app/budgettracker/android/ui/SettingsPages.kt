@@ -75,7 +75,7 @@ import app.budgettracker.android.data.monthSpan
 import app.budgettracker.android.data.monthStartOf
 import app.budgettracker.android.data.moved
 import app.budgettracker.android.data.rateText
-import app.budgettracker.android.data.readAmount
+import app.budgettracker.android.data.typedAmount
 import app.budgettracker.android.data.sumRange
 import app.budgettracker.android.widget.BudgetWidget
 import kotlinx.coroutines.launch
@@ -185,7 +185,7 @@ fun LimitsPage(vm: BudgetViewModel, notify: Notify, onBack: () -> Unit) {
     if (adding) {
         var cat by remember { mutableStateOf(free.first()) }
         var text by remember { mutableStateOf("") }
-        val amount = readAmount(text)
+        val amount = typedAmount(text)
         AlertDialog(
             onDismissRequest = { adding = false },
             title = { Text("Add a limit") },
@@ -244,7 +244,7 @@ fun ButtonsPage(vm: BudgetViewModel, notify: Notify, onBack: () -> Unit) {
 private fun PresetDialog(old: Preset?, all: List<Preset>, onDismiss: () -> Unit, onMove: (Boolean) -> Unit, onRemove: () -> Unit, onSave: (Preset) -> Unit) {
     var name by remember { mutableStateOf(old?.name.orEmpty()) }
     var text by remember { mutableStateOf(old?.let { amountText(it.amount) }.orEmpty()) }
-    val amount = readAmount(text)
+    val amount = typedAmount(text)
     val at = all.indexOf(old)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -300,7 +300,7 @@ fun GoalsPage(vm: BudgetViewModel, notify: Notify, onBack: () -> Unit) {
     if (adding) {
         var name by remember { mutableStateOf("") }
         var text by remember { mutableStateOf("") }
-        val amount = readAmount(text)
+        val amount = typedAmount(text)
         AlertDialog(
             onDismissRequest = { adding = false },
             title = { Text("Add a goal") },
@@ -321,7 +321,7 @@ fun GoalsPage(vm: BudgetViewModel, notify: Notify, onBack: () -> Unit) {
     opened?.let { g ->
         var text by remember(g.id) { mutableStateOf("") }
         var removing by remember(g.id) { mutableStateOf(false) }
-        val amount = readAmount(text)
+        val amount = typedAmount(text)
         if (removing) ConfirmDialog(
             "Remove ${g.name}?", "This removes the goal and the ${money(g.saved)} you noted for it. Your spending isn’t affected.", "Remove", { opened = null },
         ) { vm.removeGoal(g.id); opened = null; notify("${g.name} removed", null) }
@@ -447,7 +447,7 @@ fun ConverterPage(onBack: () -> Unit) {
     }
     val names = Cur.entries.map { "${it.code}, ${it.label}" }
     val q = quote
-    val amount = readAmount(amountText)
+    val amount = typedAmount(amountText)
     val target = Cur.entries.first { it.code == toCode }
     val result = if (q != null && amount != null) target.format(convertAmount(amount, q.rate)) else "–"
     val line = when {
