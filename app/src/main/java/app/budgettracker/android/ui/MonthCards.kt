@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.budgettracker.android.BudgetViewModel
 import app.budgettracker.android.data.Expense
 import app.budgettracker.android.data.Goal
+import app.budgettracker.android.data.LimitStatus
 import app.budgettracker.android.data.MonthStart
 import app.budgettracker.android.data.Period
 import app.budgettracker.android.data.budgetMonthOf
@@ -106,23 +107,29 @@ fun BudgetCards(vm: BudgetViewModel, onOpenBudget: () -> Unit) {
         Gap(26)
         Column(Modifier.padding(horizontal = 2.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             BlockTitle("Limits")
-            limits.forEach { l ->
-                val over = l.spent > l.limit
-                val ink = when { over -> e.over; l.fraction >= 0.8 -> e.caution; else -> quiet }
-                val bar = when { over -> MaterialTheme.colorScheme.primary; l.fraction >= 0.8 -> e.caution; else -> e.good }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    CategoryTile(l.category, 46.dp)
-                    Column(Modifier.weight(1f)) {
-                        Row {
-                            Text(l.category, Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            Text(if (over) "${money(l.spent - l.limit)} over" else "${money(l.limit - l.spent)} left",
-                                fontSize = 15.sp, color = ink, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        }
-                        FillBar(l.fraction.toFloat(), bar, Modifier.padding(vertical = 7.dp))
-                        Text("${money(l.spent)} of ${money(l.limit)}", fontSize = 13.sp, color = quiet, style = Tnum)
-                    }
-                }
+            limits.forEach { LimitRow(it) }
+        }
+    }
+}
+
+/** How a category is doing against its limit. */
+@Composable
+fun LimitRow(l: LimitStatus, modifier: Modifier = Modifier) {
+    val e = LocalEmber.current
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val over = l.spent > l.limit
+    val ink = when { over -> e.over; l.fraction >= 0.8 -> e.caution; else -> quiet }
+    val bar = when { over -> MaterialTheme.colorScheme.primary; l.fraction >= 0.8 -> e.caution; else -> e.good }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        CategoryTile(l.category, 46.dp)
+        Column(Modifier.weight(1f)) {
+            Row {
+                Text(l.category, Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(if (over) "${money(l.spent - l.limit)} over" else "${money(l.limit - l.spent)} left",
+                    fontSize = 15.sp, color = ink, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
+            FillBar(l.fraction.toFloat(), bar, Modifier.padding(vertical = 7.dp))
+            Text("${money(l.spent)} of ${money(l.limit)}", fontSize = 13.sp, color = quiet, style = Tnum)
         }
     }
 }

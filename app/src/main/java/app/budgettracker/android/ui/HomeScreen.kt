@@ -78,7 +78,7 @@ private fun BigAmount(value: Double) {
 @Composable
 fun HomeScreen(
     vm: BudgetViewModel, notify: Notify,
-    onSeeAll: () -> Unit, onSearch: () -> Unit, onCalendar: () -> Unit, onEditButtons: () -> Unit,
+    onSeeAll: () -> Unit, onSearch: () -> Unit, onCalendar: () -> Unit, onEditButtons: () -> Unit, onSetBudget: () -> Unit,
     /** true = open on every month, because someone still owes money from before this one */
     onUnaccounted: (allTime: Boolean) -> Unit,
 ) {
@@ -127,7 +127,7 @@ fun HomeScreen(
                                 else -> "${moneyShort(b.left)} left"
                             },
                             Modifier.clip(RoundedCornerShape(16.dp)).background(e.pill)
-                                .then(if (b == null) Modifier.clickable(onClick = onEditButtons) else Modifier)
+                                .then(if (b == null) Modifier.clickable(onClick = onSetBudget) else Modifier)
                                 .padding(horizontal = 13.dp, vertical = 7.dp),
                             fontSize = 15.sp, fontWeight = FontWeight.Bold, color = e.pillInk, maxLines = 1,
                         )

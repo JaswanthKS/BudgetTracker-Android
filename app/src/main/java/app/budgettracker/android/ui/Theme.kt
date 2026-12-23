@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.budgettracker.android.R
 
@@ -97,6 +98,9 @@ class EmberColors(
     val bills: Color,
 )
 
+/** Text fields and menus use the smallest shape; Material's own is nearly square. */
+private val EmberShapes = androidx.compose.material3.Shapes(extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+
 private val LightEmber = EmberColors(
     hero = Brush.verticalGradient(listOf(Color(0xFFD8430F), Color(0xFFB42A05))), heroTop = Color(0xFFD8430F),
     heroInk = Color.White, heroChip = Color(0x473C0A00), pill = Color.White, pillInk = Color(0xFFA82805), curve = Color.White,
@@ -166,7 +170,7 @@ private val EmberType = Typography().run {
 fun BudgetTheme(content: @Composable () -> Unit) {
     val dark = isDarkAppearance()
     val scheme = if (dark) BlackColors else LightColors
-    MaterialTheme(colorScheme = scheme, typography = EmberType) {
+    MaterialTheme(colorScheme = scheme, typography = EmberType, shapes = EmberShapes) {
         // plain Text outside a Scaffold/Surface (sheets, dialogs, popups) would otherwise default to black, unreadable on black
         CompositionLocalProvider(
             LocalEmber provides if (dark) BlackEmber else LightEmber,

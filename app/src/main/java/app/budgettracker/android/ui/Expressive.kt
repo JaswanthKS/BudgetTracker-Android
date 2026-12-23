@@ -4,8 +4,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +15,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -93,24 +90,6 @@ fun ConnectedButtonGroup(
                 )
             }
         }
-    }
-}
-
-/** Colors for text and graphics that sit on a [HeroCard]. */
-class HeroColors(val content: Color, val soft: Color, val accent: Color, val track: Color)
-
-/** What a [HeroCard] uses: a tonal orange fill. */
-@Composable
-fun heroColors(): HeroColors {
-    val cs = MaterialTheme.colorScheme
-    return HeroColors(cs.onPrimaryContainer, cs.onPrimaryContainer.copy(alpha = 0.78f), cs.primary, cs.onPrimaryContainer.copy(alpha = 0.16f))
-}
-
-/** The headline card of a page: big rounded corners and a tonal fill in the accent color. */
-@Composable
-fun HeroCard(modifier: Modifier = Modifier, padding: Dp = 22.dp, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.primaryContainer, contentColor = heroColors().content) {
-        Column(Modifier.padding(padding), content = content)
     }
 }
 

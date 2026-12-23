@@ -118,6 +118,15 @@ object Icons24 {
     const val HELP = "M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18z M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7 M12 17h.01"
     const val MIC = "M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3z M5.5 11a6.5 6.5 0 0 0 13 0 M12 17.5V21"
     const val REPEAT = "M17 3l3.5 3.5L17 10 M20.5 6.5H7a4 4 0 0 0-4 4v.5 M7 21l-3.5-3.5L7 14 M3.5 17.5H17a4 4 0 0 0 4-4V13"
+    const val BOLT = "M13 3L5 14h6l-1 7 9-11h-6l0-7z"
+    const val STAR = "M12 4l2.4 5 5.6.7-4 3.9 1 5.4-5-2.7L7 19l1-5.4-4-3.9 5.6-.7z"
+    const val PEN = "M4 20l1-4L16 5l3 3L8 19z M13.5 7.5l3 3"
+    const val UPLOAD = "M12 20V9 M7.5 13.5L12 9l4.5 4.5 M5 4h14"
+    const val GRID = "M5 4h14v16H5z M5 10h14 M11 10v10"
+    const val MAIL = "M4 6h16v12H4z M4 7l8 6 8-6"
+    const val SHIELD = "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z M9 12l2 2 4-4"
+    const val CASH = "M3 6h18v12H3z M12 14.5a2.5 2.5 0 1 0 0-5a2.5 2.5 0 0 0 0 5z"
+    const val GIFT = "M4 10h16v10H4z M3 7h18v3H3z M12 7v13 M12 7c-2-4-5-3-4 0 M12 7c2-4 5-3 4 0"
     const val LOGOUT = "M9 20H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h4 M15.5 16.5L20 12l-4.5-4.5 M20 12H9"
 }
 
@@ -183,19 +192,6 @@ fun AppCard(modifier: Modifier = Modifier, padding: Dp = 16.dp, content: @Compos
 fun BlockTitle(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
 }
-
-/**
- * Corner shape for row [i] of [n] in a segmented list: big rounded ends, small corners between rows
- * (the rows sit 3 dp apart, Material 3 Expressive style).
- */
-fun groupShape(i: Int, n: Int): RoundedCornerShape {
-    val top = if (i == 0) 24.dp else 6.dp
-    val bottom = if (i == n - 1) 24.dp else 6.dp
-    return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
-}
-
-/** Space between rows of a segmented list. */
-val SegmentGap = 3.dp
 
 /** A small tappable box that opens a menu: label on top, current choice below. */
 @Composable
