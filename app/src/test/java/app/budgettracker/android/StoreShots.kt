@@ -57,18 +57,18 @@ class StoreShots {
         val food = "Food & drinks"; val go = "Transport"; val fun_ = "Entertainment"
         fun r(x: Double) = Math.round(x * k * 100) / 100.0
         return listOf(
-            spend(ym, 1, "Rent", 1450.0, "Bills & rent", "Debit card"),
+            spend(ym, 1, "Rent share", 1180.0, "Bills & rent", "Debit card"),
             spend(ym, 1, "Subway", 3.0, go), spend(ym, 1, "Subway", 3.0, go),
             spend(ym, 2, "Groceries", r(64.18), "Groceries"),
             spend(ym, 3, "Phone bill", 45.0, "Bills & rent", "Debit card"), spend(ym, 3, "Iced coffee", 5.25, food),
             spend(ym, 4, "Subway", 3.0, go), spend(ym, 4, "Subway", 3.0, go), spend(ym, 4, "Ramen night", r(27.4), food),
-            spend(ym, 5, "Museum ticket", 25.0, fun_), spend(ym, 5, "Bagel", 4.5, food, "Cash"),
+            spend(ym, 4, "Drinks", r(18.0), food), spend(ym, 5, "Museum ticket", 25.0, fun_), spend(ym, 5, "Bagel", 4.5, food, "Cash"),
             spend(ym, 7, "Laundry", 4.0, "Laundry", "Cash"), spend(ym, 7, "Laundry", 4.0, "Laundry", "Cash"),
             spend(ym, 8, "Iced coffee", 5.25, food), spend(ym, 8, "Subway", 3.0, go),
             spend(ym, 9, "Groceries", r(58.72), "Groceries"),
             spend(ym, 10, "Yoga class", 24.0, "Health & fitness"), spend(ym, 10, "Halal cart", 11.0, food, "Cash"),
-            spend(ym, 11, "Pizza with friends", r(22.5), food), spend(ym, 11, "Taxi home", r(19.8), go),
-            spend(ym, 12, "Winter boots", r(89.0), "Shopping"), spend(ym, 12, "Brunch", r(31.6), food),
+            spend(ym, 11, "Pizza with friends", r(24.35), food), spend(ym, 11, "Taxi home", r(19.8), go),
+            spend(ym, 12, "Winter boots", r(89.0), "Shopping"), spend(ym, 12, "Brunch", r(36.8), food),
             spend(ym, 14, "Subway", 3.0, go), spend(ym, 14, "Subway", 3.0, go), spend(ym, 14, "Haircut", 45.0, "Personal care"),
             spend(ym, 15, "Iced coffee", 5.25, food),
             spend(ym, 16, "Groceries", r(71.05), "Groceries"),
@@ -90,17 +90,16 @@ class StoreShots {
         return BudgetData(
             items.filter { it.date <= today.toString() },
             Settings(
-                budget = 2600.0, currency = "USD",
+                budget = 2400.0, currency = "USD",
                 presets = listOf(Preset("Subway", 3.0), Preset("Iced coffee", 5.25), Preset("Bagel", 4.5), Preset("Laundry", 4.0)),
-                limits = mapOf("Food & drinks" to 260.0, "Groceries" to 300.0, "Entertainment" to 120.0),
+                limits = mapOf("Food & drinks" to 250.0, "Groceries" to 300.0, "Entertainment" to 120.0),
                 goals = listOf(Goal("g", "Lisbon trip", 1500.0, 940.0)),
             ),
         )
     }
 
-    private var status = 0
     private fun shoot(scenario: ActivityScenario<MainActivity>, name: String) {
-        rule.waitForIdle()
+        bars(scenario)
         scenario.onActivity { a ->
             val decor = a.window.decorView
             val pic = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
@@ -117,9 +116,9 @@ class StoreShots {
     private fun bars(scenario: ActivityScenario<MainActivity>) {
         scenario.onActivity { a ->
             val px = a.resources.displayMetrics.density
-            ViewCompat.dispatchApplyWindowInsets(a.window.decorView, WindowInsetsCompat.Builder()
+            WindowInspector.getGlobalWindowViews().forEach { v -> ViewCompat.dispatchApplyWindowInsets(v, WindowInsetsCompat.Builder()
                 .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, (38 * px).toInt(), 0, 0))
-                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, (20 * px).toInt())).build())
+                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, (20 * px).toInt())).build()) }
         }
         rule.waitForIdle()
     }
@@ -133,7 +132,6 @@ class StoreShots {
         Appearance.set(ctx, mode)
         ActivityScenario.launch(MainActivity::class.java).use { s ->
             rule.waitUntil(20_000) { rule.onAllNodesWithText("Latest").fetchSemanticsNodes().isNotEmpty() }
-            bars(s)
             shoot(s, "$t-1-home")
             rule.onNodeWithText("Entries").performClick()
             shoot(s, "$t-2-entries")
