@@ -153,6 +153,31 @@ class StoreShots {
         }
     }
 
-    @Test fun light() = tour(ThemeMode.LIGHT)
-    @Test fun black() = tour(ThemeMode.BLACK)
+    /** Every page under You, plus the end of Home. Not store pictures: for judging the design. */
+    @Test fun pages() {
+        val t = "x"
+        com.google.firebase.FirebaseApp.initializeApp(ctx)
+        LocalBudget.turnOn(ctx)
+        LocalBudget.write(ctx, encodeBackup(sample()))
+        ProfilePrefs.set(ctx, "Maya")
+        Appearance.set(ctx, ThemeMode.LIGHT)
+        ActivityScenario.launch(MainActivity::class.java).use { s ->
+            rule.waitUntil(20_000) { rule.onAllNodesWithText("Latest").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithText("Unaccounted").performScrollTo()
+            shoot(s, "$t-00-home")
+            rule.onNodeWithText("Unaccounted").performClick()
+            shoot(s, "$t-01-unaccounted")
+            rule.onNodeWithText("You").performClick()
+            rule.onNodeWithText("Help and feedback").performScrollTo()
+            shoot(s, "$t-02-you-end")
+            listOf("Budget and buttons", "Bills and subscriptions", "Categories", "Payment methods", "Currency and region", "Currency converter", "Data and backup", "Help and feedback").forEachIndexed { i, page ->
+                rule.onNodeWithText(page).performScrollTo().performClick()
+                rule.waitForIdle()
+                shoot(s, "$t-1$i")
+                if (i == 0) { rule.onNodeWithText("Category limits").performScrollTo(); shoot(s, "$t-1${i}b") }
+                s.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+                rule.waitForIdle()
+            }
+        }
+    }
 }
