@@ -163,6 +163,7 @@ class StoreShots {
         Appearance.set(ctx, ThemeMode.LIGHT)
         ActivityScenario.launch(MainActivity::class.java).use { s ->
             rule.waitUntil(20_000) { rule.onAllNodesWithText("Latest").fetchSemanticsNodes().isNotEmpty() }
+            bars(s)
             rule.onNodeWithText("Unaccounted").performScrollTo()
             shoot(s, "$t-00-home")
             rule.onNodeWithText("Unaccounted").performClick()
