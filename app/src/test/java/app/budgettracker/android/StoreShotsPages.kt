@@ -81,6 +81,12 @@ class StoreShotsPages {
         }
         shoot("failed")
         val now = runCatching { decodeBackup(LocalBudget.read(ctx)!!)!!.settings }
+        scenario.onActivity { a ->
+            val vm = androidx.lifecycle.ViewModelProvider(a)[BudgetViewModel::class.java]
+            println("SHOT vm budget=${vm.settings.value.budget} error=${vm.syncError.value} local=${vm.local.value} loaded=${vm.loaded.value} export=${decodeBackup(vm.exportBackup())?.settings?.budget}")
+            println("SHOT files " + a.filesDir + " vs " + ctx.filesDir + " " + File(a.filesDir, "local").listFiles()?.joinToString { it.name + ":" + it.length() + ":" + it.lastModified() })
+            println("SHOT direct " + runCatching { LocalBudget.write(a, vm.exportBackup()); decodeBackup(LocalBudget.read(a)!!)?.settings?.budget })
+        }
         error("Not saved: $what. File: ${now.exceptionOrNull() ?: now.getOrNull()?.budget}, on=${LocalBudget.isOn(ctx)}")
     }
 
