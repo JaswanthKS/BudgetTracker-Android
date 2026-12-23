@@ -25,6 +25,8 @@ import app.budgettracker.android.data.encodeBackup
 import app.budgettracker.android.ui.Appearance
 import app.budgettracker.android.ui.ProfilePrefs
 import app.budgettracker.android.ui.ThemeMode
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -85,6 +87,20 @@ class StoreShotsPages {
             val vm = androidx.lifecycle.ViewModelProvider(a)[BudgetViewModel::class.java]
             println("SHOT vm budget=${vm.settings.value.budget} error=${vm.syncError.value} local=${vm.local.value} loaded=${vm.loaded.value} export=${decodeBackup(vm.exportBackup())?.settings?.budget}")
             println("SHOT files " + a.filesDir + " vs " + ctx.filesDir + " " + File(a.filesDir, "local").listFiles()?.joinToString { it.name + ":" + it.length() + ":" + it.lastModified() })
+            val f = BudgetViewModel::class.java.getDeclaredField("localSaves").apply { isAccessible = true }.get(vm)
+            println("SHOT channel $f")
+            println("SHOT main ${kotlinx.coroutines.Dispatchers.Main} immediate=${kotlinx.coroutines.Dispatchers.Main.immediate}")
+            val steps = java.util.Collections.synchronizedList(mutableListOf<String>())
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main.immediate).launch {
+                steps += "start"
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { steps += "io" }
+                steps += "back"
+            }
+            repeat(20) { go(40); Thread.sleep(20) }
+            println("SHOT steps $steps")
+            val scope = androidx.lifecycle.ViewModel::class.java.methods.map { it.name }.take(3)
+            println("SHOT jobs " + vm.viewModelScope.coroutineContext[kotlinx.coroutines.Job]!!.children.joinToString { it.toString() } + " ctx=" + vm.viewModelScope.coroutineContext + scope)
+            Thread.getAllStackTraces().filter { "Default" in it.key.name }.forEach { (t, st) -> println("SHOT thread ${t.name} ${t.state} " + st.take(6).joinToString(" < ") { it.className.substringAfterLast('.') + "." + it.methodName }) }
             println("SHOT direct " + runCatching { LocalBudget.write(a, vm.exportBackup()); decodeBackup(LocalBudget.read(a)!!)?.settings?.budget })
         }
         error("Not saved: $what. File: ${now.exceptionOrNull() ?: now.getOrNull()?.budget}, on=${LocalBudget.isOn(ctx)}")
