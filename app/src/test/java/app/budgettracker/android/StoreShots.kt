@@ -161,7 +161,7 @@ class StoreShots {
     }
 
     /** Every page under You, plus the end of Home. Not store pictures: for judging the design. */
-    @org.junit.Ignore @Test fun pages() {
+    @Test fun pages() {
         val t = "x"
         com.google.firebase.FirebaseApp.initializeApp(ctx)
         LocalBudget.turnOn(ctx)
@@ -175,76 +175,78 @@ class StoreShots {
             shoot(s, "$t-00-home")
             rule.onNodeWithText("Unaccounted").performClick()
             shoot(s, "$t-01-unaccounted")
-            rule.onNodeWithText("You").performClick()
+            // a dialog with a text field never settles in this simulator (a plain one doesn't either), so time is moved by hand
+            rule.mainClock.autoAdvance = false
+            rule.onNodeWithText("You").tap()
             shoot(s, "$t-02-you")
             rule.onNodeWithText("Help and feedback").performScrollTo()
             shoot(s, "$t-03-you-end")
             fun page(name: String, n: String, act: () -> Unit = {}) {
-                rule.onNodeWithText(name).performScrollTo().performClick()
-                rule.waitForIdle()
+                rule.onNodeWithText(name).performScrollTo().tap()
+                go()
                 act()
                 shoot(s, "$t-$n")
-                rule.onNodeWithContentDescription("Back").performScrollTo().performClick()
-                rule.waitForIdle()
+                rule.onNodeWithContentDescription("Back").performScrollTo().tap()
+                go()
             }
             page("Budget", "10-budget") {
                 // the pencil, a new amount, Save
-                rule.onNodeWithContentDescription("Change the budget").performClick()
-                rule.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("2500.50")
+                rule.onNodeWithContentDescription("Change the budget").tap()
+                rule.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("2500.50"); go()
                 shoot(s, "$t-10-dialog")
-                rule.onNodeWithText("Save").performClick()
-                rule.waitForIdle()
+                rule.onNodeWithText("Save").tap()
+                go()
                 soon { saved().budget == 2500.5 }
-                rule.onNodeWithText("Month starts on").performClick()
+                rule.onNodeWithText("Month starts on").tap()
                 shoot(s, "$t-10-month")
-                rule.onNodeWithText("Close").performClick()
+                rule.onNodeWithText("Close").tap()
             }
             page("Category limits", "11-limits") {
-                rule.onNodeWithText("Groceries").performClick()
-                rule.onNodeWithText("Remove limit").performClick()
-                rule.waitForIdle()
+                rule.onNodeWithText("Groceries").tap()
+                rule.onNodeWithText("Remove limit").tap()
+                go()
                 soon { saved().limits.keys == setOf("Food & drinks", "Entertainment") }
-                rule.onNodeWithText("Add a limit").performClick()
-                rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("150")
+                rule.onNodeWithText("Add a limit").tap()
+                rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("150"); go()
                 shoot(s, "$t-11-dialog")
-                rule.onNodeWithText("Add").performClick()
-                rule.waitForIdle()
+                rule.onNodeWithText("Add").tap()
+                go()
                 soon { saved().limits.size == 3 }
             }
             page("One-tap buttons", "12-buttons") {
-                rule.onNodeWithText("Bagel").performClick()
-                rule.onNodeWithText("Move up").performClick()
+                rule.onNodeWithText("Bagel").tap()
+                rule.onNodeWithText("Move up").tap()
                 shoot(s, "$t-12-dialog")
-                rule.onNodeWithText("Save").performClick()
-                rule.waitForIdle()
+                rule.onNodeWithText("Save").tap()
+                go()
                 soon { saved().presets.map { it.name } == listOf("Subway", "Bagel", "Iced coffee", "Laundry") }
-                rule.onNodeWithText("Laundry").performClick()
-                rule.onNodeWithText("Remove button").performClick()
-                rule.waitForIdle()
+                rule.onNodeWithText("Laundry").tap()
+                rule.onNodeWithText("Remove button").tap()
+                go()
                 soon { saved().presets.size == 3 }
             }
             page("Savings goals", "13-goals") {
-                rule.onNodeWithText("Lisbon trip").performClick()
-                rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("60")
-                rule.onNodeWithText("Add").performClick()
-                rule.waitForIdle()
+                rule.onNodeWithText("Lisbon trip").tap()
+                rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("60"); go()
+                rule.onNodeWithText("Add").tap()
+                go()
                 soon { saved().goals.single().saved == 1000.0 }
             }
             page("Bills and subscriptions", "14-bills")
             page("Categories", "15-categories") {
-                rule.onNodeWithText("Add a category").performClick()
-                rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Plants")
+                rule.onNodeWithText("Add a category").tap()
+                rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Plants"); go()
                 shoot(s, "$t-15-dialog")
-                rule.onNodeWithText("Add").performClick()
-                rule.waitForIdle()
+                rule.onNodeWithText("Add").tap()
+                go()
                 soon { saved().customCategories.map { it.name } == listOf("Plants") }
             }
             page("Payment methods", "16-payments") {
-                rule.onNodeWithText("Debit card").performClick()
-                rule.onNodeWithText("Move up").performClick()
+                rule.onNodeWithText("Debit card").tap()
+                rule.onNodeWithText("Move up").tap()
                 shoot(s, "$t-16-dialog")
-                rule.onNodeWithText("Make it the default").performClick()
-                rule.waitForIdle()
+                rule.onNodeWithText("Make it the default").tap()
+                go()
                 soon { saved().defaultPaidWith == "Debit card" }
             }
             page("Currency", "17-currency")
@@ -252,13 +254,16 @@ class StoreShots {
             page("Alerts", "19-alerts")
             page("Data and backup", "20-data")
             page("Help and feedback", "21-help")
-            rule.onNodeWithText("Maya").performScrollTo().performClick()
+            rule.onNodeWithText("Maya").performScrollTo().tap()
             shoot(s, "$t-22-profile")
         }
     }
 
+    private fun go() = rule.mainClock.advanceTimeBy(900)
+    private fun androidx.compose.ui.test.SemanticsNodeInteraction.tap() { performClick(); go() }
+
     /** Saving happens in the background, so give it a moment. */
-    private fun soon(ok: () -> Boolean) = rule.waitUntil(8_000) { ok() }
+    private fun soon(ok: () -> Boolean) = rule.waitUntil(8_000) { ok() }.also { go() }
 
     /** What is on the phone right now, not only on screen. */
     private fun saved(): Settings = decodeBackup(LocalBudget.read(ctx)!!)!!.settings
