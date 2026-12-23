@@ -158,7 +158,9 @@ val Figtree = FontFamily(
 private val EmberType = Typography().run {
     Typography(
         displayLarge.copy(fontFamily = Figtree), displayMedium.copy(fontFamily = Figtree), displaySmall.copy(fontFamily = Figtree),
-        headlineLarge.copy(fontFamily = Figtree), headlineMedium.copy(fontFamily = Figtree), headlineSmall.copy(fontFamily = Figtree),
+        headlineLarge.copy(fontFamily = Figtree), headlineMedium.copy(fontFamily = Figtree),
+        // dialog titles
+        headlineSmall.copy(fontFamily = Figtree, fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
         titleLarge.copy(fontFamily = Figtree), titleMedium.copy(fontFamily = Figtree, letterSpacing = 0.sp), titleSmall.copy(fontFamily = Figtree, letterSpacing = 0.sp),
         // Figtree is already open enough; Material's extra tracking makes small text look loose
         bodyLarge.copy(fontFamily = Figtree, letterSpacing = 0.sp), bodyMedium.copy(fontFamily = Figtree, letterSpacing = 0.sp), bodySmall.copy(fontFamily = Figtree, letterSpacing = 0.sp),
