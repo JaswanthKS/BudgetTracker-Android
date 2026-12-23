@@ -220,9 +220,6 @@ class StoreShotsPages {
     private fun edit(mode: ThemeMode) {
         val t = "e-" + mode.name.lowercase()
         mark("launch"); watch()
-        // an open menu looks at its position on every frame; without a frame length that never ends
-        org.robolectric.shadows.ShadowChoreographer.setPaused(true)
-        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))
         com.google.firebase.FirebaseApp.initializeApp(ctx)
         forgetEarlierApp()
         LocalBudget.turnOn(ctx)
@@ -231,6 +228,9 @@ class StoreShotsPages {
         Appearance.set(ctx, mode)
         scenario = ActivityScenario.launch(MainActivity::class.java)
         repeat(100) { if (nodes().none { says(it, "Latest") }) { go(100); Thread.sleep(30) } }
+        // an open menu looks at its position on every frame; without a frame length that never ends
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true)
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))
         val old = before.items.last { it.name == "Pharmacy" && it.date <= java.time.LocalDate.now().toString() }
         tap("Pharmacy"); shoot("$t-1-open")
         fill("Amount", "0"); shoot("$t-2-zero"); fill("Amount", "20.75"); fill("Item", "Pharmacy run")
