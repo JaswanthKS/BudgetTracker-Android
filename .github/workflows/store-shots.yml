@@ -19,6 +19,10 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: robolectric-14
       # The real file is git-ignored. Compiling only needs one of the right shape, including the
       # web sign-in client (type 3) that default_web_client_id comes from.
       - name: Write placeholder Firebase config
