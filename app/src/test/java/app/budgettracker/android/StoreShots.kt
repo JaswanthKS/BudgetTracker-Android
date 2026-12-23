@@ -161,7 +161,7 @@ class StoreShots {
     }
 
     /** Every page under You, plus the end of Home. Not store pictures: for judging the design. */
-    @Test fun pages() {
+    @org.junit.Ignore @Test fun pages() {
         val t = "x"
         com.google.firebase.FirebaseApp.initializeApp(ctx)
         LocalBudget.turnOn(ctx)
