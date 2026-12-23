@@ -107,7 +107,7 @@ class StoreShots {
             val canvas = Canvas(pic)
             val views: List<View> = WindowInspector.getGlobalWindowViews().filter { it.isAttachedToWindow && it.width > 0 }
             println("SHOT $name windows=" + views.joinToString { "${it.width}x${it.height}" } + " light=" +
-                WindowInsetsCompat.CONSUMED + androidx.core.view.WindowCompat.getInsetsController(a.window, decor).isAppearanceLightStatusBars)
+                androidx.core.view.WindowCompat.getInsetsController(a.window, decor).isAppearanceLightStatusBars)
             views.forEach { v -> v.draw(canvas) }
             val dir = File("build/store-shots").apply { mkdirs() }
             File(dir, "$name.png").outputStream().use { pic.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -126,6 +126,7 @@ class StoreShots {
 
     private fun tour(mode: ThemeMode) {
         val t = mode.name.lowercase()
+        com.google.firebase.FirebaseApp.initializeApp(ctx)
         LocalBudget.turnOn(ctx)
         LocalBudget.write(ctx, encodeBackup(sample()))
         ProfilePrefs.set(ctx, "Maya")
