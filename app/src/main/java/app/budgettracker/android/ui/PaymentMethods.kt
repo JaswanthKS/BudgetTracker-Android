@@ -1,7 +1,6 @@
 package app.budgettracker.android.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -33,8 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -154,16 +150,7 @@ fun PayMethodDialog(
                         fontSize = 12.sp, color = quiet)
                 }
                 Text("Color", fontSize = 13.sp, color = quiet)
-                CATEGORY_COLORS.chunked(5).forEach { rowColors ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        rowColors.forEach { c ->
-                            Box(
-                                Modifier.size(32.dp).clip(CircleShape).background(Color(c.toInt())).clickable { color = c }
-                                    .then(if (c == color) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier),
-                            )
-                        }
-                    }
-                }
+                ColorChoices(CATEGORY_COLORS, color) { color = it }
             }
         },
         confirmButton = {
@@ -190,73 +177,71 @@ fun PayMethodDialog(
     )
 }
 
-/** A small text button that fits three to a row. */
-@Composable
-private fun RowAction(text: String, description: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(
-        Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, onClick = onClick)
-            .semantics { contentDescription = description }.padding(horizontal = 12.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-            color = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.3f))
-    }
+private fun payIcon(kind: PayKind): String = when (kind) {
+    PayKind.CASH -> Icons24.CASH
+    PayKind.GIFT -> Icons24.GIFT
+    PayKind.REWARDS -> Icons24.STAR
+    PayKind.OTHER -> Icons24.WALLET
+    else -> Icons24.CARD
 }
 
-/** Settings → Payment methods: the default, then every method to add, edit, reorder or hide. */
+/** You → Payment methods: tap one to change it, move it, hide it or make it the default. */
 @Composable
-fun PaymentMethodsPage(vm: BudgetViewModel, notify: Notify) {
+fun PaymentMethodsPage(vm: BudgetViewModel, notify: Notify, onBack: () -> Unit) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val methods = PaidWith.all(settings.payMethods)
-    val visible = methods.filterNot { it.hidden }
     var adding by remember { mutableStateOf(false) }
+    var openedId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<PayMethod?>(null) }
-    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
 
-    AppCard {
-        SectionTitle("Default")
-        Text("Picked for you on new spending, one-tap buttons and the widget. You can change it on any entry.", fontSize = 13.sp, color = quiet)
-        Gap(8)
-        DropdownField(
-            settings.defaultPaidWith.ifBlank { "None" }, listOf("None") + visible.map { it.label },
-            { i -> vm.setDefaultPay(if (i == 0) "" else visible[i - 1].id) }, Modifier.fillMaxWidth(),
-        )
+    SubPage("Payment methods", "The default is picked for you", onBack) {
+        val (hidden, visible) = methods.partition { it.hidden }
+        @Composable fun row(m: PayMethod) = SettingRow(
+            m.label,
+            if (m.dueDay > 0) "Bill due on the ${ordinal(m.dueDay)}" else "",
+            if (!m.hidden && m.id == settings.defaultPay) "Default" else "",
+            lead = { TintTile(payIcon(m.kind), Color(m.color.toInt()).copy(alpha = 1f)) },
+        ) { openedId = m.id }
+        visible.forEach { row(it) }
+        Gap(18)
+        PageButton("Add a card or account") { adding = true }
+        QuietNote("Tap one to make it the default, move it or hide it. You can type them too: “uber 20 amex yesterday”.")
+        if (hidden.isNotEmpty()) {
+            SettingsHeader("Hidden")
+            hidden.forEach { row(it) }
+        }
     }
-    Gap(12)
-    AppCard {
-        SectionTitle("Your payment methods")
-        Text("Add as many cards or accounts as you use, and tap yours to edit. You can type them too: “uber 20 amex yesterday”.",
-            fontSize = 13.sp, color = quiet)
-        Gap(8)
-        methods.forEachIndexed { i, m ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                        .then(if (m.builtIn) Modifier else Modifier.clickable { editing = m }).padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    PayDot(Color(m.color.toInt()).copy(alpha = if (m.hidden) 0.35f else 1f), 16.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text(m.label, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            color = if (m.hidden) quiet else MaterialTheme.colorScheme.onSurface)
-                        val detail = listOfNotNull(
-                            if (m.builtIn) "Built in" else m.kind.label,
-                            if (m.dueDay > 0) "due the ${ordinal(m.dueDay)}" else null,
-                            if (m.hidden) "hidden" else null,
-                        )
-                        Text(detail.joinToString(" · "), fontSize = 12.sp, color = quiet, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+    methods.firstOrNull { it.id == openedId }?.let { m ->
+        // hidden ones are listed apart, so a move steps over them
+        fun steps(up: Boolean): Int {
+            val i = methods.indexOf(m)
+            val j = if (up) (i - 1 downTo 0).firstOrNull { methods[it].hidden == m.hidden } else (i + 1..methods.lastIndex).firstOrNull { methods[it].hidden == m.hidden }
+            return if (j == null) 0 else kotlin.math.abs(j - i)
+        }
+        val isDefault = m.id == settings.defaultPay
+        AlertDialog(
+            onDismissRequest = { openedId = null },
+            title = { Text(m.label) },
+            text = {
+                Column {
+                    if (!m.hidden) DialogAction(if (isDefault) "Stop using as the default" else "Make it the default") {
+                        vm.setDefaultPay(if (isDefault) "" else m.id); openedId = null
+                        notify(if (isDefault) "No default payment method" else "${m.label} is picked for new spending", null)
+                    }
+                    // the built-in ones have nothing to edit
+                    if (!m.builtIn) DialogAction("Edit details") { editing = m; openedId = null }
+                    DialogAction("Move up", enabled = steps(up = true) > 0) { repeat(steps(up = true)) { vm.movePayMethod(m.id, up = true) } }
+                    DialogAction("Move down", enabled = steps(up = false) > 0) { repeat(steps(up = false)) { vm.movePayMethod(m.id, up = false) } }
+                    DialogAction(if (m.hidden) "Show again" else "Hide") {
+                        vm.setPayHidden(m.id, !m.hidden); openedId = null
+                        notify(if (m.hidden) "${m.label} is back" else "${m.label} hidden. Its entries keep the name", null)
                     }
                 }
-                RowAction("↑", "Move ${m.label} up", i > 0) { vm.movePayMethod(m.id, up = true) }
-                RowAction("↓", "Move ${m.label} down", i < methods.lastIndex) { vm.movePayMethod(m.id, up = false) }
-                RowAction(if (m.hidden) "Show" else "Hide", (if (m.hidden) "Show " else "Hide ") + m.label) { vm.setPayHidden(m.id, !m.hidden) }
-            }
-        }
-        Gap(8)
-        Button(onClick = { adding = true }) { Text("+ Add payment method") }
-        Text("Entries keep the name of a method you hide or remove.", Modifier.padding(top = 8.dp), fontSize = 12.sp, color = quiet)
+            },
+            confirmButton = { TextButton(onClick = { openedId = null }) { Text("Done") } },
+        )
     }
-
     if (adding) PayMethodDialog(
         initial = null,
         onDismiss = { adding = false },

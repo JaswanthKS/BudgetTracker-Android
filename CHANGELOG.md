@@ -10,6 +10,7 @@ All releases of Budget Tracker. Version numbers match `versionName` (and `versio
 - Entries: categories are one tap away, and search and filters open from the top. Unaccounted spending, who owes you and **Mark as paid back** are here too, under Unaccounted.
 - Home shows one line for unaccounted spending when there is some this month, or when someone still owes you. Tap it to see the entries.
 - Insights: tap a category to look at it alone, and charts start at your first entry instead of showing empty months.
+- Every settings page is redesigned. Budget, category limits, one-tap buttons, savings goals and alerts each have their own page, and buttons can be moved up or down.
 - Settings is now called **You**. The tabs stay in place while you scroll, with + always in the middle.
 
 ## 1.1.0 (16)

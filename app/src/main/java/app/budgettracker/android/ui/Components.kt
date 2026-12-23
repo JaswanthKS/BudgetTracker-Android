@@ -54,11 +54,6 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.util.Locale
 
-@Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier = modifier, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-}
-
 /** Tap to open a list of categories. */
 @Composable
 fun CategoryPicker(

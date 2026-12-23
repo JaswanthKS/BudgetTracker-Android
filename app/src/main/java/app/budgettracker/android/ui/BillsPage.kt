@@ -1,7 +1,5 @@
 package app.budgettracker.android.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -25,11 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,64 +36,42 @@ import app.budgettracker.android.data.Recurring
 import app.budgettracker.android.data.dueCharges
 import app.budgettracker.android.data.looksLikeSubscription
 import app.budgettracker.android.data.money
+import app.budgettracker.android.data.moneyShort
 import app.budgettracker.android.data.round2
 
 /** Settings → Bills and subscriptions: what repeats, and what the subscriptions cost in a year. */
 @Composable
-fun BillsPage(vm: BudgetViewModel, notify: Notify) {
+fun BillsPage(vm: BudgetViewModel, notify: Notify, onBack: () -> Unit) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val (subs, bills) = settings.recurring.sortedByDescending { it.yearly }.partition { it.subscription }
     var adding by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Recurring?>(null) }
+    val yearly = subs.sumOf { it.yearly }
 
-    if (subs.isNotEmpty()) {
-        val yearly = subs.sumOf { it.yearly }
-        val hc = heroColors()
-        HeroCard {
-            Text("Your subscriptions cost", fontSize = 14.sp, color = hc.soft)
-            Text("${money(yearly)} a year", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp, color = hc.content, style = Tnum)
-            Text("About ${money(yearly / 12)} a month for ${subs.size}", fontSize = 14.sp, color = hc.soft)
-        }
-        Gap(12)
+    SubPage(
+        if (subs.isEmpty()) "Bills and subscriptions" else "Subscriptions, a year",
+        if (subs.isEmpty()) "Added to your entries on the day" else "About ${money(yearly / 12)} a month for ${subs.size}",
+        onBack, big = if (subs.isEmpty()) null else moneyShort(yearly),
+    ) {
+        if (settings.recurring.isEmpty()) QuietNote("Add rent, phone, Netflix or anything else that repeats. Each charge is added on its day, and subscriptions are totalled for the year.",
+            Modifier.padding(bottom = 4.dp))
+        if (subs.isNotEmpty()) BillList("Subscriptions", subs, first = true) { editing = it }
+        if (bills.isNotEmpty()) BillList("Bills", bills, first = subs.isEmpty()) { editing = it }
+        Gap(18)
+        PageButton("Add a bill or subscription") { adding = true }
+        if (settings.recurring.isNotEmpty()) QuietNote("Tap one to change or remove it. Removing it stops future charges; past ones stay in your entries.")
     }
-    if (settings.recurring.isEmpty()) AppCard {
-        SectionTitle("Nothing repeating yet")
-        Text("Add rent, phone, Netflix or anything else that repeats. Each charge is added to your entries on its day, and subscriptions are totalled for the year.",
-            Modifier.padding(top = 4.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    if (subs.isNotEmpty()) BillList("Subscriptions", subs) { editing = it }
-    if (bills.isNotEmpty()) BillList("Bills", bills) { editing = it }
-    Gap(12)
-    Button(onClick = { adding = true }) { Text("+ Add bill or subscription") }
-    Text("Removing one stops future charges. Past ones stay in your entries.", Modifier.padding(top = 8.dp),
-        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
     if (adding) BillDialog(vm, notify, null) { adding = false }
     editing?.let { BillDialog(vm, notify, it) { editing = null } }
 }
 
 @Composable
-private fun BillList(title: String, list: List<Recurring>, onOpen: (Recurring) -> Unit) {
-    Text(title, Modifier.padding(start = 4.dp, top = 12.dp, bottom = 8.dp), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-    Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
-        list.forEachIndexed { i, r ->
-            Row(
-                Modifier.fillMaxWidth().clip(groupShape(i, list.size)).background(cardColor()).clickable { onOpen(r) }
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                CategoryTile(Categories.of(r.name, emptyMap()), 40.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(r.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("Next ${Period.DAY.longLabel(r.nextDue())}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("${money(r.amount)} / ${r.every.unit}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, style = Tnum)
-                    if (r.every != Every.YEAR) Text("${money(r.yearly)} a year", fontSize = 12.sp, style = Tnum,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
+private fun BillList(title: String, list: List<Recurring>, first: Boolean, onOpen: (Recurring) -> Unit) {
+    SettingsHeader(title, first)
+    list.forEach { r ->
+        SettingRow(r.name, "Next ${Period.DAY.longLabel(r.nextDue())}, every ${r.every.unit}", money(r.amount), strong = true,
+            lead = { CategoryTile(Categories.of(r.name, emptyMap()), 44.dp) }) { onOpen(r) }
     }
 }
 

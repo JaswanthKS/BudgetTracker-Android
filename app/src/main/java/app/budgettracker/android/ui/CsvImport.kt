@@ -15,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -72,9 +71,9 @@ private fun load(context: Context, uri: Uri): Result<List<List<String>>> = runCa
     rows
 }
 
-/** "Import from CSV" button, and the check-before-adding screen it leads to. */
+/** The "Import from another app" row, and the check-before-adding screen it leads to. */
 @Composable
-fun CsvImportButton(vm: BudgetViewModel, notify: Notify) {
+fun CsvImportRow(vm: BudgetViewModel, notify: Notify) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var rows by remember { mutableStateOf<List<List<String>>?>(null) }
@@ -90,11 +89,12 @@ fun CsvImportButton(vm: BudgetViewModel, notify: Notify) {
             }
         }
     }
-    OutlinedButton(enabled = !busy, onClick = {
+    SettingRow("Import from another app", if (busy) "Reading…" else "Check every row before it’s added", lead = { TintTile(Icons24.SWAP, Tint.gold) }) {
+        if (busy) return@SettingRow
         AppLock.outForPicker = true
         runCatching { pick.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream")) }
             .onFailure { notify("Couldn't open your files", null) }
-    }) { Text(if (busy) "Reading…" else "Import from CSV") }
+    }
     rows?.let { CsvImportDialog(vm, notify, it) { rows = null } }
 }
 
