@@ -48,7 +48,7 @@ jobs:
             [ -s $f ] || curl -fsSL --retry 8 --retry-all-errors --retry-delay 20 -o $f https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$v/$f
           done; ls -la
       - name: Capture
-        run: ./gradlew testDebugUnitTest --tests '*StoreShots*' -i 2>&1 | grep -vE '^(Picked|Caching|Task|Build cache|file or dir|Skipping)' | tail -400
+        run: ./gradlew testDebugUnitTest --tests '*StoreShotsPages.edit*' -i 2>&1 | grep -vE '^(Picked|Caching|Task|Build cache|file or dir|Skipping)' | tail -400
         shell: bash -o pipefail {0}
       - uses: actions/cache/save@v4
         if: always()

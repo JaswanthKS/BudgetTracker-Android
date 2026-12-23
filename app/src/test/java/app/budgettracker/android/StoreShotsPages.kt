@@ -181,6 +181,54 @@ class StoreShotsPages {
         scenario.close()
     }
 
+    private fun fill(field: String, text: String) {
+        nodes().first { it.config.getOrNull(SemanticsActions.SetText) != null &&
+            (says(it, field) || it.config.getOrNull(SemanticsProperties.Text).orEmpty().any { t -> t.text.startsWith(field) }) }
+            .config[SemanticsActions.SetText].action!!.invoke(AnnotatedString(text))
+        go()
+    }
+
+    private fun entry(what: String, ok: (List<app.budgettracker.android.data.Expense>) -> Boolean) {
+        repeat(80) {
+            go(40); Thread.sleep(50)
+            if (runCatching { ok(decodeBackup(LocalBudget.read(ctx)!!)!!.items) }.getOrDefault(false)) { println("SHOT saved: $what"); return }
+        }
+        shoot("failed"); error("Not saved: $what")
+    }
+
+    /** Opens an entry from Home, changes everything about it, and undoes a delete. */
+    private fun edit(mode: ThemeMode) {
+        val t = "e-" + mode.name.lowercase()
+        com.google.firebase.FirebaseApp.initializeApp(ctx)
+        forgetEarlierApp()
+        LocalBudget.turnOn(ctx)
+        val before = StoreShots().sample()
+        LocalBudget.write(ctx, encodeBackup(before))
+        Appearance.set(ctx, mode)
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        repeat(100) { if (nodes().none { says(it, "Latest") }) { go(100); Thread.sleep(30) } }
+        val old = before.items.last { it.name == "Pharmacy" && it.date <= java.time.LocalDate.now().toString() }
+        tap("Pharmacy"); shoot("$t-1-open")
+        fill("Amount", "0"); shoot("$t-2-zero"); fill("Amount", "20.75"); fill("Item", "Pharmacy run")
+        tap("Yesterday")
+        tap("Category"); shoot("$t-3-category"); tap("Personal care")
+        tap("Paid with"); shoot("$t-4-paid"); tap("Cash")
+        tap("Note"); fill("Note", "vitamins"); tap("Tags"); fill("Tags", "health"); tap("Count in budget"); fill("Who will", "Sam")
+        shoot("$t-5-changed"); tap("Save")
+        entry("every change") { l -> l.single { it.id == old.id }.let { e ->
+            e.name == "Pharmacy run" && e.amount == 20.75 && e.date == java.time.LocalDate.now().minusDays(1).toString() && e.category == "Personal care" &&
+                e.paidWith == "Cash" && e.note == "vitamins" && e.tags == listOf("health") && e.unaccounted && e.owedBy == "Sam" } }
+        entry("nothing else touched") { l -> l.size == before.items.size && l.filter { it.id != old.id }.toSet() == before.items.filter { it.id != old.id }.toSet() }
+        tap("Groceries"); tap("Delete")
+        entry("deleted") { it.size == before.items.size - 1 }
+        tap("Undo")
+        entry("undone") { it.size == before.items.size }
+        tap("Groceries"); tap("Split this purchase"); shoot("$t-6-split"); tap("Cancel"); shoot("$t-7-back")
+        scenario.close()
+    }
+    @Test fun editLight() = edit(ThemeMode.LIGHT)
+    @Test fun editBlack() = edit(ThemeMode.BLACK)
+
     @Test fun light() = walk(ThemeMode.LIGHT)
     @Test fun black() = walk(ThemeMode.BLACK)
 }
