@@ -79,7 +79,9 @@ class StoreShotsPages {
             go(40); Thread.sleep(50)
             if (runCatching { ok(decodeBackup(LocalBudget.read(ctx)!!)!!.settings) }.getOrDefault(false)) { println("SHOT saved: $what"); return }
         }
-        error("Not saved: $what")
+        shoot("failed")
+        val now = runCatching { decodeBackup(LocalBudget.read(ctx)!!)!!.settings }
+        error("Not saved: $what. File: ${now.exceptionOrNull() ?: now.getOrNull()?.budget}, on=${LocalBudget.isOn(ctx)}")
     }
 
     private fun shoot(name: String) {
