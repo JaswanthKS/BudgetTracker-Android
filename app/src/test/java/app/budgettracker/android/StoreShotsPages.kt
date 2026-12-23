@@ -220,6 +220,9 @@ class StoreShotsPages {
     private fun edit(mode: ThemeMode) {
         val t = "e-" + mode.name.lowercase()
         mark("launch"); watch()
+        // an open menu looks at its position on every frame; without a frame length that never ends
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true)
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))
         com.google.firebase.FirebaseApp.initializeApp(ctx)
         forgetEarlierApp()
         LocalBudget.turnOn(ctx)
