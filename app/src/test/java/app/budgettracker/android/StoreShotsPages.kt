@@ -57,7 +57,25 @@ class StoreShotsPages {
     private fun says(n: SemanticsNode, text: String) =
         n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text } || n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { it == text }
 
+    /** Reports where the screen is stuck if one step takes far too long, then gives up. */
+    @Volatile private var step = "start"
+    @Volatile private var stepAt = System.currentTimeMillis()
+    private fun mark(s: String) { step = s; stepAt = System.currentTimeMillis(); File("build/store-shots").mkdirs(); File("build/store-shots/steps.txt").appendText("$s\n") }
+    private fun watch() {
+        val main = Thread.currentThread()
+        kotlin.concurrent.thread(isDaemon = true) {
+            while (true) {
+                Thread.sleep(2000)
+                if (System.currentTimeMillis() - stepAt > 45_000) {
+                    repeat(4) { File("build/store-shots/steps.txt").appendText("STUCK at $step\n" + main.stackTrace.take(70).joinToString("\n") { "  $it" } + "\n"); Thread.sleep(700) }
+                    Runtime.getRuntime().halt(3)
+                }
+            }
+        }
+    }
+
     private fun tap(text: String) {
+        mark("tap $text")
         val n = nodes().firstOrNull { says(it, text) && it.config.getOrNull(SemanticsActions.OnClick) != null }
             ?: error("Nothing to tap called $text. On screen: " + nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.joinToString(" | ") { it.text })
         n.config[SemanticsActions.OnClick].action!!.invoke()
@@ -88,6 +106,7 @@ class StoreShotsPages {
         .getDeclaredField("_instance").apply { isAccessible = true }.set(null, null)
 
     private fun shoot(name: String) {
+        mark("shoot $name")
         scenario.onActivity { a ->
             val px = a.resources.displayMetrics.density
             repeat(2) {
@@ -182,6 +201,7 @@ class StoreShotsPages {
     }
 
     private fun fill(field: String, text: String) {
+        mark("fill $field")
         nodes().first { it.config.getOrNull(SemanticsActions.SetText) != null &&
             (says(it, field) || it.config.getOrNull(SemanticsProperties.Text).orEmpty().any { t -> t.text.startsWith(field) }) }
             .config[SemanticsActions.SetText].action!!.invoke(AnnotatedString(text))
@@ -199,6 +219,7 @@ class StoreShotsPages {
     /** Opens an entry from Home, changes everything about it, and undoes a delete. */
     private fun edit(mode: ThemeMode) {
         val t = "e-" + mode.name.lowercase()
+        mark("launch"); watch()
         com.google.firebase.FirebaseApp.initializeApp(ctx)
         forgetEarlierApp()
         LocalBudget.turnOn(ctx)

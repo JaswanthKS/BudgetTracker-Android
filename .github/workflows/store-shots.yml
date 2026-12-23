@@ -11,7 +11,7 @@ concurrency:
 jobs:
   shots:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v4
@@ -60,4 +60,5 @@ jobs:
         if: always()
         run: |
           cd app/build/store-shots
+          grep -vE '^  (java|jdk|sun)' steps.txt | cut -c1-200 | tail -330 || true
           for f in *.png; do echo "PIC-BEGIN $f"; base64 -w 3000 "$f"; echo "PIC-END"; done
