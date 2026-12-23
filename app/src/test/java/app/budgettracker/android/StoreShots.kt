@@ -15,7 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -190,7 +190,7 @@ class StoreShots {
             page("Budget", "10-budget") {
                 // the pencil, a new amount, Save
                 form(rule.onNodeWithContentDescription("Change the budget")) {
-                    rule.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("2500.50"); go()
+                    type("2500.50")
                     shoot(s, "$t-10-dialog")
                     rule.onNodeWithText("Save").tap()
                 }
@@ -207,7 +207,7 @@ class StoreShots {
                 go()
                 soon { saved().limits.keys == setOf("Food & drinks", "Entertainment") }
                 form(rule.onNodeWithText("Add a limit")) {
-                    rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("150"); go()
+                    type("150")
                     shoot(s, "$t-11-dialog")
                     rule.onNodeWithText("Add").tap()
                 }
@@ -230,7 +230,7 @@ class StoreShots {
             }
             page("Savings goals", "13-goals") {
                 form(rule.onNodeWithText("Lisbon trip")) {
-                    rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("60"); go()
+                    type("60")
                     rule.onNodeWithText("Add").tap()
                 }
                 go()
@@ -239,7 +239,7 @@ class StoreShots {
             page("Bills and subscriptions", "14-bills")
             page("Categories", "15-categories") {
                 form(rule.onNodeWithText("Add a category")) {
-                    rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Plants"); go()
+                    type("Plants")
                     shoot(s, "$t-15-dialog")
                     rule.onNodeWithText("Add").tap()
                 }
@@ -264,7 +264,16 @@ class StoreShots {
         }
     }
 
-    private fun go() { if (rule.mainClock.autoAdvance) rule.waitForIdle() else repeat(3) { rule.mainClock.advanceTimeBy(300) } }
+    private fun go() { if (rule.mainClock.autoAdvance) rule.waitForIdle() else repeat(4) {
+        rule.mainClock.advanceTimeBy(200)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(200, java.util.concurrent.TimeUnit.MILLISECONDS)
+    } }
+
+    /** Fills the first field of the open form. */
+    private fun type(text: String) {
+        rule.onAllNodes(hasSetTextAction()).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetText) { it(androidx.compose.ui.text.AnnotatedString(text)) }
+        go()
+    }
 
     /** A dialog with a text field never settles in this simulator, not even a plain one, so time is moved by hand while it is open. */
     private fun form(open: androidx.compose.ui.test.SemanticsNodeInteraction, use: () -> Unit) {
