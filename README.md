@@ -64,7 +64,7 @@ Each person signs in with their own Google account and gets a private tracker, o
 - Two themes: **Light** (orange on white) and **Black** (true black for OLED screens).
 - **App lock** with fingerprint or screen lock, and a daily reminder.
 - **Backup and restore** to a file, and **Save as CSV** for Excel or Sheets, and **import from CSV**.
-- **Delete account** in Settings → Profile removes the account and all its data.
+- **Delete account** in You → your name at the top removes the account and all its data.
 
 ## Tech stack
 
@@ -86,7 +86,7 @@ app/src/main/java/app/budgettracker/android/
 ├── MainActivity.kt         entry point
 ├── BudgetViewModel.kt      app state shared by every screen
 ├── data/                   parsing, budget maths, Firestore sync, receipts, reminders, rates, backup
-├── ui/                     Compose screens (Home, Entries, Insights, Settings, add sheet, theme)
+├── ui/                     Compose screens (Home, Entries, Insights, You, add sheet, theme)
 └── widget/                 home-screen widget
 firestore.rules             database security rules (each person can only reach their own data)
 PRIVACY.md                  pointer to the hosted privacy policy
@@ -143,6 +143,6 @@ The app stores one document per person per month, so a family group stays far be
 - The Drive permission (`drive.appdata`) can only reach the app's own hidden folder, not any other Drive files.
 - Firestore rules let each person read and write only their own data.
 - Privacy policy: https://apps.spacecuriosity.com/budget-tracker/privacy/
-- Delete your account: in the app under Settings → Profile → Delete account, or see https://apps.spacecuriosity.com/budget-tracker/delete-account/
+- Delete your account: in the app under You → your name at the top → Delete account, or see https://apps.spacecuriosity.com/budget-tracker/delete-account/
 
 **Handling an emailed deletion request:** in Firebase, delete the user under Authentication → Users, then delete `users/{uid}` in Firestore. Receipts are in the person's own Drive, so point them to Google Drive → Settings → Manage apps → Budget Tracker → Options → Delete hidden app data.
