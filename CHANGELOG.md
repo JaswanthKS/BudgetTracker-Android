@@ -8,6 +8,7 @@ All releases of Budget Tracker. Version numbers match `versionName` (and `versio
 - Home shows what matters now: this month, your one-tap buttons and your latest entries. Budget details, limits, bills, income, savings goals and Rewind moved to Insights.
 - The same thing bought twice in a day is one row, such as “Dryer ×2”. Tap it to see each one.
 - Entries: categories are one tap away, and search and filters open from the top. Unaccounted spending, who owes you and **Mark as paid back** are here too, under Unaccounted.
+- Home shows one line for unaccounted spending when there is some this month, or when someone still owes you. Tap it to see the entries.
 - Insights: tap a category to look at it alone, and charts start at your first entry instead of showing empty months.
 - Settings is now called **You**. The tabs stay in place while you scroll, with + always in the middle.
 

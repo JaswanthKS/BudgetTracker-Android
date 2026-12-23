@@ -94,7 +94,7 @@ private fun MainScaffold(vm: BudgetViewModel) {
     var addDate by rememberSaveable { mutableStateOf<String?>(null) }
     // which Settings page to open when Settings is entered from Home ("main" = the usual list)
     var settingsStart by rememberSaveable { mutableStateOf("main") }
-    // how Entries should open when it is entered from Home: "search", "calendar" or "" (the usual list)
+    // how Entries should open when it is entered from Home: "search", "calendar", "unaccounted", "unaccounted-all" or "" (the usual list)
     var entriesStart by rememberSaveable { mutableStateOf("") }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -143,6 +143,7 @@ private fun MainScaffold(vm: BudgetViewModel) {
                             onSearch = { entriesStart = "search"; tab = Tab.ENTRIES },
                             onCalendar = { entriesStart = "calendar"; tab = Tab.ENTRIES },
                             onEditButtons = { settingsStart = "budget"; tab = Tab.SETTINGS },
+                            onUnaccounted = { allTime -> entriesStart = if (allTime) "unaccounted-all" else "unaccounted"; tab = Tab.ENTRIES },
                         )
                         Tab.ENTRIES -> EntriesScreen(
                             vm, notify, start = entriesStart, onStartUsed = { entriesStart = "" },

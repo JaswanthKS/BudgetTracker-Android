@@ -63,7 +63,7 @@ private class Section(val key: String, val title: String, val total: Double, val
 
 /**
  * Every entry, grouped by day, or a month calendar. Tap one to edit. Search and the other filters open from the top.
- * The Unaccounted chip switches to spending kept out of the budget. [start] is "search", "calendar" or "" for the list.
+ * The Unaccounted chip switches to spending kept out of the budget. [start] is "search", "calendar", "unaccounted", "unaccounted-all" (every month) or "" for the list.
  */
 @Composable
 fun EntriesScreen(
@@ -71,10 +71,10 @@ fun EntriesScreen(
 ) {
     val counted by vm.items.collectAsStateWithLifecycle()
     val unaccounted by vm.unaccounted.collectAsStateWithLifecycle()
-    var showUn by rememberSaveable { mutableStateOf(false) }
+    var showUn by rememberSaveable { mutableStateOf(start.startsWith("unaccounted")) }
     val items = if (showUn) unaccounted else counted
     var query by rememberSaveable { mutableStateOf("") }
-    var periodIdx by rememberSaveable { mutableStateOf(0) }
+    var periodIdx by rememberSaveable { mutableStateOf(if (start == "unaccounted-all") PERIODS.lastIndex else 0) }
     var catIdx by rememberSaveable { mutableStateOf(0) }
     // the payment method to show: null = any, "" = entries with none set
     var payFilter by rememberSaveable { mutableStateOf<String?>(null) }
@@ -179,10 +179,10 @@ fun EntriesScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     EmberChip("All", !showUn && catIdx == 0) { showUn = false; catIdx = 0 }
+                    EmberChip("Unaccounted", showUn) { showUn = !showUn; catIdx = 0 }
                     chipCats.forEach { c ->
                         EmberChip(c, picked == c) { catIdx = if (picked == c) 0 else categoryOptions.indexOf(c).coerceAtLeast(0) }
                     }
-                    EmberChip("Unaccounted", showUn) { showUn = !showUn; catIdx = 0 }
                 }
                 if (searching) {
                     val focus = remember { FocusRequester() }
