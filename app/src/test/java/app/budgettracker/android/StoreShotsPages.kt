@@ -109,6 +109,7 @@ class StoreShotsPages {
             repeat(10) { Thread.sleep(50) }; println("SHOT after sleep ${onDisk()}")
             go(400); println("SHOT after looper ${onDisk()}")
             repeat(10) { go(40); Thread.sleep(50) }; println("SHOT after both ${onDisk()} error=${vm.syncError.value}")
+            org.robolectric.shadows.ShadowLog.getLogs().filter { "tomic" in it.tag }.takeLast(4).forEach { println("SHOT log ${it.tag} ${it.msg} ${it.throwable}") }
             println("SHOT direct " + runCatching { LocalBudget.write(a, vm.exportBackup()); decodeBackup(LocalBudget.read(a)!!)?.settings?.budget })
         }
         error("Not saved: $what. File: ${now.exceptionOrNull() ?: now.getOrNull()?.budget}, on=${LocalBudget.isOn(ctx)}")

@@ -37,12 +37,14 @@ object LocalBudget {
     @Synchronized
     fun write(c: Context, text: String) {
         // a save that was already on its way when the data was deleted must not bring it back
+        println("SHOT write on=${isOn(c)} thread=${Thread.currentThread().name} dir=${c.applicationContext.filesDir}")
         if (!isOn(c)) return
         val f = file(c)
         val out = f.startWrite()
         try {
             out.write(text.toByteArray())
             f.finishWrite(out)
+            println("SHOT finish " + f.baseFile.parentFile?.listFiles()?.joinToString { it.name + ":" + it.length() } + " has " + Regex("\"budget\":[0-9.]+").find(f.baseFile.readText())?.value)
         } catch (e: Exception) {
             f.failWrite(out); throw e
         }
