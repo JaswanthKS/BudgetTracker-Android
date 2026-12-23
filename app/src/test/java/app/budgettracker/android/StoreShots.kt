@@ -175,8 +175,6 @@ class StoreShots {
             shoot(s, "$t-00-home")
             rule.onNodeWithText("Unaccounted").performClick()
             shoot(s, "$t-01-unaccounted")
-            // a dialog with a text field never settles in this simulator (a plain one doesn't either), so time is moved by hand
-            rule.mainClock.autoAdvance = false
             rule.onNodeWithText("You").tap()
             shoot(s, "$t-02-you")
             rule.onNodeWithText("Help and feedback").performScrollTo()
@@ -191,10 +189,11 @@ class StoreShots {
             }
             page("Budget", "10-budget") {
                 // the pencil, a new amount, Save
-                rule.onNodeWithContentDescription("Change the budget").tap()
-                rule.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("2500.50"); go()
-                shoot(s, "$t-10-dialog")
-                rule.onNodeWithText("Save").tap()
+                form(rule.onNodeWithContentDescription("Change the budget")) {
+                    rule.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("2500.50"); go()
+                    shoot(s, "$t-10-dialog")
+                    rule.onNodeWithText("Save").tap()
+                }
                 go()
                 soon { saved().budget == 2500.5 }
                 rule.onNodeWithText("Month starts on").tap()
@@ -202,42 +201,48 @@ class StoreShots {
                 rule.onNodeWithText("Close").tap()
             }
             page("Category limits", "11-limits") {
-                rule.onNodeWithText("Groceries").tap()
-                rule.onNodeWithText("Remove limit").tap()
+                form(rule.onNodeWithText("Groceries")) {
+                    rule.onNodeWithText("Remove limit").tap()
+                }
                 go()
                 soon { saved().limits.keys == setOf("Food & drinks", "Entertainment") }
-                rule.onNodeWithText("Add a limit").tap()
-                rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("150"); go()
-                shoot(s, "$t-11-dialog")
-                rule.onNodeWithText("Add").tap()
+                form(rule.onNodeWithText("Add a limit")) {
+                    rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("150"); go()
+                    shoot(s, "$t-11-dialog")
+                    rule.onNodeWithText("Add").tap()
+                }
                 go()
                 soon { saved().limits.size == 3 }
             }
             page("One-tap buttons", "12-buttons") {
-                rule.onNodeWithText("Bagel").tap()
-                rule.onNodeWithText("Move up").tap()
-                shoot(s, "$t-12-dialog")
-                rule.onNodeWithText("Save").tap()
+                form(rule.onNodeWithText("Bagel")) {
+                    rule.onNodeWithText("Move up").tap()
+                    shoot(s, "$t-12-dialog")
+                    rule.onNodeWithText("Save").tap()
+                }
                 go()
                 soon { saved().presets.map { it.name } == listOf("Subway", "Bagel", "Iced coffee", "Laundry") }
-                rule.onNodeWithText("Laundry").tap()
-                rule.onNodeWithText("Remove button").tap()
+                form(rule.onNodeWithText("Laundry")) {
+                    rule.onNodeWithText("Remove button").tap()
+                }
                 go()
                 soon { saved().presets.size == 3 }
             }
             page("Savings goals", "13-goals") {
-                rule.onNodeWithText("Lisbon trip").tap()
-                rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("60"); go()
-                rule.onNodeWithText("Add").tap()
+                form(rule.onNodeWithText("Lisbon trip")) {
+                    rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("60"); go()
+                    rule.onNodeWithText("Add").tap()
+                }
                 go()
                 soon { saved().goals.single().saved == 1000.0 }
             }
             page("Bills and subscriptions", "14-bills")
             page("Categories", "15-categories") {
-                rule.onNodeWithText("Add a category").tap()
-                rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Plants"); go()
-                shoot(s, "$t-15-dialog")
-                rule.onNodeWithText("Add").tap()
+                form(rule.onNodeWithText("Add a category")) {
+                    rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Plants"); go()
+                    shoot(s, "$t-15-dialog")
+                    rule.onNodeWithText("Add").tap()
+                }
                 go()
                 soon { saved().customCategories.map { it.name } == listOf("Plants") }
             }
@@ -259,7 +264,16 @@ class StoreShots {
         }
     }
 
-    private fun go() = rule.mainClock.advanceTimeBy(900)
+    private fun go() { if (rule.mainClock.autoAdvance) rule.waitForIdle() else repeat(3) { rule.mainClock.advanceTimeBy(300) } }
+
+    /** A dialog with a text field never settles in this simulator, not even a plain one, so time is moved by hand while it is open. */
+    private fun form(open: androidx.compose.ui.test.SemanticsNodeInteraction, use: () -> Unit) {
+        rule.mainClock.autoAdvance = false
+        open.tap()
+        use()
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+    }
     private fun androidx.compose.ui.test.SemanticsNodeInteraction.tap() { performClick(); go() }
 
     /** Saving happens in the background, so give it a moment. */
